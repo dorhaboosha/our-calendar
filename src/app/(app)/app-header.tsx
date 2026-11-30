@@ -1,6 +1,7 @@
 import { Box, HStack, Heading, Link, Text } from "@chakra-ui/react";
 import NextLink from "next/link";
 import { getTranslations } from "next-intl/server";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NavLinks } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
 
@@ -9,9 +10,16 @@ type Props = {
   color: string;
   /** The user's Google export waits for them (access revoked, or calendar deleted). */
   exportNeedsAction: boolean;
+  /** How many notifications the user hasn't read yet. */
+  unreadNotifications: number;
 };
 
-export async function AppHeader({ displayName, color, exportNeedsAction }: Props) {
+export async function AppHeader({
+  displayName,
+  color,
+  exportNeedsAction,
+  unreadNotifications,
+}: Props) {
   const t = await getTranslations();
 
   return (
@@ -42,6 +50,7 @@ export async function AppHeader({ displayName, color, exportNeedsAction }: Props
             <Box w="3" h="3" borderRadius="full" bg={color} aria-hidden />
             <Text>{t("header.signedInAs", { name: displayName })}</Text>
           </HStack>
+          <NotificationBell initialUnread={unreadNotifications} />
           <SignOutButton label={t("header.signOut")} />
         </HStack>
       </HStack>

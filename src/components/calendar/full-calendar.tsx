@@ -44,6 +44,7 @@ import { textColorFor } from "@/modules/users/colors";
 import { CalendarFilterChips } from "./calendar-filters";
 import { type CalendarFilters, isVisible, readFilters, writeFilters } from "./filters";
 import { fullCalendarLocale } from "./locales";
+import { isOpenEvent, onOpenEventRequest, readOpenEvent, withoutOpenEvent } from "./open-event";
 import { useRefreshOnReturn } from "./refresh";
 import {
   CALENDAR_VIEWS,
@@ -152,6 +153,46 @@ export function Calendar({
 
   const [panel, setPanel] = useState<Panel | null>(null);
   const closePanel = () => setPanel(null);
+
+  // An event to open from a notification (spec 4.6): from the link the calendar was
+  // opened with, or asked by the bell while it is on screen. It opens once the events of
+  // its date are loaded; if they don't include it (deleted or moved since), only the
+  // date shows.
+  const [linkedEvent] = useState(() => readOpenEvent(window.location.search));
+  const pendingOpen = useRef(linkedEvent);
+  // Whether the events on screen are still loading: then their load opens the event.
+  const loading = useRef(false);
+  const openPending = useCallback((events: CalendarEvent[], giveUp: boolean) => {
+    const target = pendingOpen.current;
+    if (!target) return;
+    const match = events.find((event) => isOpenEvent(event, target, appConfig.timeZone));
+    if (!match && !giveUp) return;
+    pendingOpen.current = null;
+    const search = withoutOpenEvent(window.location.search);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
+    if (match) setPanel({ kind: "details", event: match });
+  }, []);
+  useEffect(
+    () =>
+      onOpenEventRequest((target) => {
+        const api = calendarRef.current?.getApi();
+        if (!api) return;
+        pendingOpen.current = target;
+        // Its date already on screen and loaded: open it now (no load follows).
+        // Otherwise the load of its dates opens it.
+        const from = toLocal(api.view.activeStart, appConfig.timeZone).date;
+        const to = toLocal(api.view.activeEnd, appConfig.timeZone).date;
+        const shown = from <= target.date && target.date < to;
+        api.gotoDate(target.date);
+        if (shown && !loading.current) {
+          openPending(
+            api.getEvents().map((event) => event.extendedProps.event as CalendarEvent),
+            true,
+          );
+        }
+      }),
+    [openPending],
+  );
   const refetchEvents = useCallback(() => calendarRef.current?.getApi().refetchEvents(), []);
   // Loads again on return and when back online, and retries a failed load (spec 4.5).
   // Open windows and typed text stay: only the events on screen are replaced.
@@ -273,6 +314,7 @@ export function Calendar({
       const load = ++latestLoad.current;
       const isLatest = () => load === latestLoad.current;
       refresher.loadStarted();
+      loading.current = true;
       const query = new URLSearchParams({
         start: info.start.toISOString(),
         end: info.end.toISOString(),
@@ -292,13 +334,16 @@ export function Calendar({
         // under the header says so until a retry works.
         if (isLatest()) {
           refresher.loadFailed();
+          loading.current = false;
           reportRequest(false);
         }
         throw error;
       }
       if (isLatest()) {
         refresher.loadSucceeded();
+        loading.current = false;
         reportRequest(true);
+        openPending(events, true);
       }
       return events.map((event) => {
         const color = ownerColors[event.owner] ?? appConfig.sharedColor;
@@ -315,7 +360,7 @@ export function Calendar({
         };
       });
     },
-    [ownerColors, refresher],
+    [ownerColors, refresher, openPending],
   );
 
   // Time, title, and the category as text, so meaning never depends on color alone.

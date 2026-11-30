@@ -33,6 +33,36 @@
   "connection": {
     "notice": "אין חיבור כרגע. כדי לראות אירועים עדכניים ולשמור שינויים צריך חיבור לאינטרנט. ננסה להתחבר שוב לבד."
   },
+  "notifications": {
+    "bell": "התראות",
+    "bellUnread": "התראות, {count, plural, one {# חדשה} other {# חדשות}}",
+    "bellMany": "התראות, 9+ חדשות",
+    "title": "התראות",
+    "empty": "אין התראות מ-30 הימים האחרונים.",
+    "loading": "טוען התראות…",
+    "loadFailed": "טעינת ההתראות נכשלה. בדקו את החיבור לאינטרנט.",
+    "new": "חדש",
+    "close": "סגירה",
+    "kind": {
+      "CREATED": "אירוע חדש",
+      "UPDATED": "שינוי",
+      "DELETED": "נמחק",
+      "UPDATED_this": "שינוי במופע של {date}",
+      "DELETED_this": "המופע של {date} נמחק",
+      "UPDATED_following": "שינוי מ-{date} והלאה",
+      "DELETED_following": "נמחק מ-{date} והלאה"
+    },
+    "changed": "מה השתנה: {fields}",
+    "fields": {
+      "title": "כותרת",
+      "time": "זמן",
+      "repeat": "חזרה",
+      "owner": "שיוך",
+      "category": "קטגוריה",
+      "location": "מיקום",
+      "description": "תיאור"
+    }
+  },
   "home": {
     "title": "היומן",
     "goToDate": "מעבר לתאריך",

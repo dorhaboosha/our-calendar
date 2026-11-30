@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { connectExportInDatabase, expect, insertEvent, test } from "./fixtures";
+import { connectExportInDatabase, expect, insertEvent, insertNotification, test } from "./fixtures";
 
 // On a phone every control is at least 44×44 px (spec 13): buttons, links outside
 // running text, fields, tabs, and checkbox and radio rows (their label counts). Not
@@ -128,6 +128,40 @@ test("settings, with the Google export connected and disconnecting @mobile", asy
   await disconnect.click();
   await expect(page.getByRole("group", { name: "ניתוק הייצוא ל-Google Calendar" })).toBeVisible();
   expect(await smallTargets(page), "connected, disconnecting").toEqual([]);
+});
+
+test("the notifications list @mobile", async ({ page }) => {
+  const eventId = await insertEvent({
+    title: "סרט",
+    owner: "shared",
+    category: "couple",
+    start: "2026-11-06T21:00:00+02:00",
+    end: "2026-11-06T23:00:00+02:00",
+  });
+  await insertNotification({
+    recipient: "dor",
+    actor: "maayan",
+    kind: "CREATED",
+    eventId,
+    details: {
+      title: "סרט",
+      owner: "shared",
+      category: "couple",
+      isAllDay: false,
+      start: "2026-11-06T19:00:00.000Z",
+      end: "2026-11-06T21:00:00.000Z",
+      timezone: "Asia/Jerusalem",
+      rrule: null,
+      changed: [],
+    },
+  });
+  await page.goto("/settings");
+  const bell = page.getByRole("button", { name: /^התראות/ });
+  await expect(bell).toHaveAccessibleName("התראות, 1 חדשה");
+  expect(await smallTargets(page), "the bell").toEqual([]);
+  await bell.click();
+  await expect(page.getByRole("dialog", { name: "התראות" }).getByRole("link")).toBeVisible();
+  expect(await smallTargets(page), "the list").toEqual([]);
 });
 
 test("the public pages @mobile", async ({ page, context }) => {

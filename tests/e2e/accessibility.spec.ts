@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { connectExportInDatabase, db, expect, insertEvent, test } from "./fixtures";
+import {
+  connectExportInDatabase,
+  db,
+  expect,
+  insertEvent,
+  insertNotification,
+  test,
+} from "./fixtures";
 
 // Automated accessibility checks (axe-core, WCAG 2.1 A and AA) on every screen and
 // dialog. They catch contrast, names, labels and ARIA mistakes; keyboard use and
@@ -165,6 +172,49 @@ test.describe("signed in", () => {
     await page.goto("/settings");
     await page.waitForLoadState("networkidle");
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("the notifications list: new and read, a change and a deletion", async ({ page }) => {
+    const details = {
+      title: "סרט",
+      owner: "shared",
+      category: "couple",
+      isAllDay: false,
+      start: "2026-11-06T19:00:00.000Z",
+      end: "2026-11-06T21:00:00.000Z",
+      timezone: "Asia/Jerusalem",
+      rrule: null,
+    };
+    const eventId = await insertEvent({
+      title: "סרט",
+      owner: "shared",
+      category: "couple",
+      start: "2026-11-06T21:00:00+02:00",
+      end: "2026-11-06T23:00:00+02:00",
+    });
+    await insertNotification({
+      recipient: "dor",
+      actor: "maayan",
+      kind: "UPDATED",
+      eventId,
+      details: { ...details, changed: ["time"] },
+    });
+    await insertNotification({
+      recipient: "dor",
+      actor: "maayan",
+      kind: "DELETED",
+      eventId,
+      details: { ...details, changed: [] },
+    });
+    await db.query(`UPDATE "notification" SET "readAt" = now() WHERE kind = 'DELETED'`);
+    await page.goto("/settings");
+    await page.waitForLoadState("networkidle");
+    expect(await violations(page), "the bell with one new").toEqual([]);
+    await page.getByRole("button", { name: /^התראות/ }).click();
+    await expect(
+      page.getByRole("dialog", { name: "התראות" }).getByText("מעיין · שינוי"),
+    ).toBeVisible();
+    expect(await violations(page), "the list").toEqual([]);
   });
 
   test.describe("the Google export", () => {
