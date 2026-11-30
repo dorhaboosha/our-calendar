@@ -23,7 +23,19 @@ const nextConfig: NextConfig = {
   // No "x-powered-by: Next.js": nothing to gain from telling.
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // The service worker (notifications, spec 4.6): never cached, so a new version
+      // reaches the phones, and allowed to load nothing from elsewhere.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
   },
   // Browsers may still ask for /favicon.ico; answer with the icon made from the logo
   // (spec 8.1), rather than a 404.

@@ -11,26 +11,27 @@ datasource db {
 // User, Session, Account and Verification are the core tables Better Auth expects.
 
 model User {
-  id                String            @id
+  id                String             @id
   name              String
-  email             String            @unique
-  emailVerified     Boolean           @default(false)
+  email             String             @unique
+  emailVerified     Boolean            @default(false)
   image             String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
   /// Which user from app.config.ts this is ("dor" / "maayan").
-  configKey         String            @unique
+  configKey         String             @unique
   /// Color the user picked in settings; null means the config default.
   color             String?
   sessions          Session[]
   accounts          Account[]
-  ownedEvents       Event[]           @relation("EventOwner")
-  createdEvents     Event[]           @relation("EventCreatedBy")
-  updatedEvents     Event[]           @relation("EventUpdatedBy")
+  ownedEvents       Event[]            @relation("EventOwner")
+  createdEvents     Event[]            @relation("EventCreatedBy")
+  updatedEvents     Event[]            @relation("EventUpdatedBy")
   updatedExceptions EventException[]
   googleConnection  GoogleConnection?
-  notifications     Notification[]    @relation("NotificationRecipient")
-  notificationsSent Notification[]    @relation("NotificationActor")
+  notifications     Notification[]     @relation("NotificationRecipient")
+  notificationsSent Notification[]     @relation("NotificationActor")
+  pushSubscriptions PushSubscription[]
 
   @@map("user")
 }
@@ -360,6 +361,9 @@ model Notification {
   /// notification still says what happened once the event changes again or is deleted.
   details         Json
   readAt          DateTime?
+  /// When it was last sent to the recipient's phones: null, or earlier than updatedAt,
+  /// until sent. Sent once, right after the change, never again.
+  pushedAt        DateTime?
   createdAt       DateTime           @default(now())
   /// When it last happened: set again when a later change updates it. The list is
   /// sorted by it.
@@ -367,6 +371,25 @@ model Notification {
 
   @@index([recipientUserId, updatedAt])
   @@map("notification")
+}
+
+/// A device (a phone, or a browser) that turned on notifications in settings: what the
+/// browser gave when it subscribed. Push is sent to every device of the recipient; one
+/// the push service says is gone is deleted.
+model PushSubscription {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The push service's address for this device; only known push services are kept.
+  endpoint      String    @unique
+  /// The device's keys, to encrypt what is sent (base64url).
+  p256dh        String
+  auth          String
+  createdAt     DateTime  @default(now())
+  lastSuccessAt DateTime?
+
+  @@index([userId])
+  @@map("push_subscription")
 }
 
 // ---- Settings shared by both users ----

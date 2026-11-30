@@ -4,10 +4,12 @@ import { getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { appConfig } from "@/config/app.config";
 import { requireUser } from "@/modules/auth/current-user";
+import { vapidKeys } from "@/modules/notifications/push";
 import { getSharedColor, otherCalendarColors, userCalendarColors } from "@/modules/users/users";
 import { saveMyColor, saveSharedColor } from "./actions";
 import { ColorForm } from "./color-form";
 import { GoogleExport } from "./google-export";
+import { PushSettings } from "./push-settings";
 
 // The page itself reads no data, so it renders at once on navigation; each form
 // streams in behind its own Suspense boundary.
@@ -30,6 +32,9 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
           help={t("sharedColorHelp")}
         >
           <SharedColorForm />
+        </SettingsSection>
+        <SettingsSection id="push" title={t("push.title")} help={t("push.help")}>
+          <PushSection />
         </SettingsSection>
         <SettingsSection
           id="google-export"
@@ -89,6 +94,12 @@ async function MyColorForm() {
       save={saveMyColor}
     />
   );
+}
+
+/** Notifications on the phone; the public key tells the browser who may push to it. */
+async function PushSection() {
+  await requireUser();
+  return <PushSettings publicKey={vapidKeys()?.publicKey ?? null} />;
 }
 
 async function SharedColorForm() {
