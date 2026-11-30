@@ -29,6 +29,8 @@ model User {
   updatedEvents     Event[]           @relation("EventUpdatedBy")
   updatedExceptions EventException[]
   googleConnection  GoogleConnection?
+  notifications     Notification[]    @relation("NotificationRecipient")
+  notificationsSent Notification[]    @relation("NotificationActor")
 
   @@map("user")
 }
@@ -137,6 +139,7 @@ model Event {
   exceptions       EventException[]
   exportMappings   EventExportMapping[]
   exportJobs       ExportJob[]
+  notifications    Notification[]
 
   @@index([startAt, endAt])
   @@index([startDate, endDate])
@@ -316,6 +319,54 @@ model ExportJob {
 
   @@index([status, nextAttemptAt])
   @@map("export_job")
+}
+
+// ---- Notifications ----
+// When one user creates, changes or deletes an event, the other is told: in the app's
+// bell, and on their phone if they turned that on (spec 4.6).
+
+enum NotificationKind {
+  CREATED
+  UPDATED
+  DELETED
+}
+
+/// Which occurrences of a series a change was for; a change to the whole event has none.
+enum NotificationScope {
+  THIS
+  FOLLOWING
+}
+
+/// One user's notification of a change the other user made. Added in the same
+/// transaction as the change. A later change by the same user to the same event (and
+/// occurrence), within a few minutes and before it was read, updates it instead of
+/// adding another. Kept 30 days.
+model Notification {
+  id              String             @id @default(uuid())
+  recipientUserId String
+  recipient       User               @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actorUserId     String
+  actor           User               @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  kind            NotificationKind
+  /// The event, or the series. Events are only soft-deleted, so it stays valid.
+  eventId         String
+  event           Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  scope           NotificationScope?
+  /// The occurrence the change was made from, as the API identifies it (an ISO instant,
+  /// or a date in an all-day series). Set with scope.
+  originalStart   String?
+  /// The event as it was after the change, and for a change, which of its fields
+  /// changed (NotificationDetails in src/modules/notifications/notifications.ts), so a
+  /// notification still says what happened once the event changes again or is deleted.
+  details         Json
+  readAt          DateTime?
+  createdAt       DateTime           @default(now())
+  /// When it last happened: set again when a later change updates it. The list is
+  /// sorted by it.
+  updatedAt       DateTime           @updatedAt
+
+  @@index([recipientUserId, updatedAt])
+  @@map("notification")
 }
 
 // ---- Settings shared by both users ----

@@ -630,14 +630,15 @@ OurCalendar היא אפליקציית יומן פרטית לשני בני זוג
 -   `recipientUserId`, `actorUserId`
 -   `kind` (`CREATED`, `UPDATED`, `DELETED`)
 -   `eventId` (האירוע או הסדרה; האירועים נמחקים רכות, ולכן הוא נשאר תקין)
--   `scope` (nullable: `this` / `following` בשינוי של מופע; ריק לאירוע כולו)
--   `originalStart` (nullable: המופע שממנו נעשה השינוי)
+-   `scope` (nullable: `THIS` / `FOLLOWING` בשינוי של מופע; ריק לאירוע כולו)
+-   `originalStart` (nullable: המופע שממנו נעשה השינוי; תמיד יחד עם `scope`, CHECK)
 -   `details` (JSON): פרטי האירוע אחרי השינוי, ובעריכה גם אילו שדות השתנו
 -   `readAt` (nullable)
--   `createdAt`, `updatedAt`
+-   `createdAt`, `updatedAt` (מתי קרה לאחרונה: מתעדכן כששינוי רצוף מאחד אליו)
 
 נוצרת באותה טרנזקציה של השינוי, כמו עבודת הייצוא. אינדקס על
-(`recipientUserId`, `createdAt`). התראות בנות יותר מ-30 יום נמחקות.
+(`recipientUserId`, `updatedAt`), שלפיו הרשימה ממוינת. התראות שלא השתנו 30 יום
+נמחקות כשמגיעה התראה חדשה לאותו משתמש.
 
 ### PushSubscription (Phase 6)
 
