@@ -50,3 +50,10 @@ services:
       # secret on GitHub (used by .github/workflows/export-jobs.yml).
       - key: CRON_SECRET
         sync: false
+      # Notifications on the phone: a VAPID key pair (npx web-push generate-vapid-keys).
+      # The private key is a secret. Keep the same pair: a new one stops every device
+      # that turned notifications on. Without them, notifications on the phone are off.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false

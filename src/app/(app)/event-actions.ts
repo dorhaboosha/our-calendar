@@ -14,6 +14,7 @@ import {
 } from "@/modules/events/events";
 import { REPEAT_SCOPES } from "@/modules/events/recurrence";
 import { exportSoon } from "@/modules/google-export/trigger";
+import { pushSoon } from "@/modules/notifications/trigger";
 import { type EventField, validateEvent } from "@/modules/events/validation";
 
 // Create, edit and delete events. Both users may change any event; the acting user
@@ -80,10 +81,11 @@ export async function deleteEventAction(
   return saved(result);
 }
 
-/** A change was saved: its export runs once the response is sent. */
+/** A change was saved: its export, and its notification to the phones, go once the response is sent. */
 function saved<T extends { ok: true }>(result: T | EventFailure) {
   if (!result.ok) return failure(result);
   exportSoon();
+  pushSoon();
   return result;
 }
 

@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { enqueueEventExports } from "@/modules/jobs/outbox";
 import {
+  type EventChange,
+  type EventSnapshot,
+  changedFields,
+  detailsOf,
+  notifyChange,
+} from "@/modules/notifications/notifications";
+import {
   type Occurrence,
   type RepeatScope,
   type Series,
@@ -315,6 +322,57 @@ function occurrenceOf(
   };
 }
 
+/** An occurrence as now shown: the series' details, with its exception's changes. */
+function currentOccurrence(row: SeriesRow, series: Series, original: Occurrence): CalendarEvent {
+  const exception = row.exceptions.find((each) => originalStartOf(each) === original.start);
+  const times =
+    exception && isMoved(exception) ? timesOf(exception) : { ...original, isAllDay: row.isAllDay };
+  return occurrenceOf(toCalendarEvent(row), series, original, times, exception);
+}
+
+/** An event (or occurrence) as a notification compares it. */
+function snapshotOf(event: CalendarEvent): EventSnapshot {
+  return {
+    title: event.title,
+    owner: event.owner,
+    category: event.category,
+    isAllDay: event.isAllDay,
+    start: event.start,
+    end: event.end,
+    timezone: event.timezone,
+    rrule: event.recurrence?.rrule ?? null,
+    description: event.description,
+    location: event.location,
+  };
+}
+
+/** A draft, the same way. */
+function draftSnapshot(draft: EventDraft): EventSnapshot {
+  return {
+    title: draft.title,
+    owner: draft.owner.type === "USER" ? draft.owner.userKey : SHARED_OWNER,
+    category: draft.category,
+    ...draftTimes(draft.time),
+    timezone: draft.timezone,
+    rrule: draft.rrule,
+    description: draft.description,
+    location: draft.location,
+  };
+}
+
+/**
+ * A rule as seen from an occurrence on: its pattern, and where it ends from there (how
+ * many times are left after `before` of them, or its last date). For comparing a series
+ * with the one "this and following" makes from it.
+ */
+function ruleFrom(rrule: string | null, before: number): string | null {
+  if (!rrule) return null;
+  const count = countOf(rrule);
+  const until = rrule.split(";").find((part) => part.startsWith("UNTIL="));
+  const end = count !== null ? `COUNT=${count - before}` : (until ?? "");
+  return `${rulePattern(rrule)};${end}`;
+}
+
 /** By start; "YYYY-MM-DDT" sorts before any time on that day, so all-day events come first. */
 function sortKey(event: CalendarEvent): string {
   return event.isAllDay ? `${event.start}T` : event.start;
@@ -333,18 +391,8 @@ export async function getEvent(id: string): Promise<CalendarEvent | null> {
  * was deleted, or no longer has that occurrence.
  */
 async function getOccurrence(id: string, originalStart: string): Promise<CalendarEvent | null> {
-  const row = await prisma.event.findFirst({
-    where: { id, deletedAt: null, rrule: { not: null } },
-    include: seriesInclude,
-  });
-  if (!row) return null;
-  const series = seriesOf(row);
-  const original = occurrenceAt(series, originalStart);
-  if (!original) return null;
-  const exception = row.exceptions.find((each) => originalStartOf(each) === originalStart);
-  const times =
-    exception && isMoved(exception) ? timesOf(exception) : { ...original, isAllDay: row.isAllDay };
-  return occurrenceOf(toCalendarEvent(row), series, original, times, exception);
+  const found = await findOccurrence(id, originalStart);
+  return found && currentOccurrence(found.row, found.series, found.occurrence);
 }
 
 /**
@@ -400,6 +448,12 @@ export async function createEvent(draft: EventDraft, actorUserId: string): Promi
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
+    await notifyChange(tx, {
+      actorUserId,
+      kind: "CREATED",
+      eventId: created.id,
+      details: detailsOf(draftSnapshot(draft)),
+    });
     return created;
   });
   // Read back separately, like updateEvent: an `include` on create makes Prisma load the
@@ -518,10 +572,18 @@ async function updateAll(
     ),
   );
   const dropped = row.exceptions.filter((exception) => !kept.has(exception.id));
+  const before = snapshotOf(toCalendarEvent(row));
+  const after = draftSnapshot(draft);
 
   const saved = await prisma.$transaction(async (tx) => {
     if (!(await bumpVersion(tx, id, expectedVersion, actorUserId, columns.data))) return false;
     await tx.eventException.deleteMany({ where: { id: { in: dropped.map((each) => each.id) } } });
+    await notifyChange(tx, {
+      actorUserId,
+      kind: "UPDATED",
+      eventId: id,
+      details: detailsOf(after, changedFields(before, after)),
+    });
     return true;
   });
   if (!saved) return missingOrConflict(id);
@@ -561,6 +623,9 @@ async function updateOccurrence(
     ...(sameTimes ? {} : timeColumns(draft.time)),
   };
   const changed = Object.values(changes).some((value) => value !== null);
+  // The owner and the rule are the series'; an occurrence can't change them.
+  const before = snapshotOf(currentOccurrence(row, series, occurrence));
+  const after = { ...draftSnapshot(draft), owner: before.owner, rrule: before.rrule };
 
   const saved = await setException(
     id,
@@ -569,14 +634,19 @@ async function updateOccurrence(
     series,
     occurrence,
     changed && changes,
+    {
+      kind: "UPDATED",
+      occurrence: { scope: "this", originalStart: occurrence.start },
+      details: detailsOf(after, changedFields(before, after)),
+    },
   );
   if (!saved) return missingOrConflict(id);
   return savedEvent(id, await getOccurrence(id, occurrence.start));
 }
 
 /**
- * Within one transaction: raises the series' version and replaces the exception of one
- * occurrence (none if exception is false).
+ * Within one transaction: raises the series' version, replaces the exception of one
+ * occurrence (none if exception is false), and tells the other user.
  */
 async function setException(
   id: string,
@@ -585,6 +655,7 @@ async function setException(
   series: Series,
   occurrence: Occurrence,
   exception: Omit<Prisma.EventExceptionUncheckedCreateInput, "eventId" | "updatedByUserId"> | false,
+  notification: Omit<EventChange, "actorUserId" | "eventId">,
 ): Promise<boolean> {
   const key = originalStartColumn(series, occurrence.start);
   return prisma.$transaction(async (tx) => {
@@ -595,6 +666,7 @@ async function setException(
         data: { ...exception, ...key, eventId: id, updatedByUserId: actorUserId },
       });
     }
+    await notifyChange(tx, { ...notification, actorUserId, eventId: id });
     return true;
   });
 }
@@ -630,6 +702,19 @@ async function updateFollowing(
     { isAllDay: row.isAllDay, ...occurrence, rrule: row.rrule },
     draft,
   ).map((exception) => exception.id);
+  // Compared with the series itself from this occurrence on (its own changes aside: the
+  // later occurrences follow the series), and with where the repeat ends from here.
+  const before = snapshotOf({
+    ...toCalendarEvent(row),
+    isAllDay: row.isAllDay,
+    start: occurrence.start,
+    end: occurrence.end,
+  });
+  const after = draftSnapshot(draft);
+  const changed = changedFields(
+    { ...before, rrule: ruleFrom(row.rrule, countBefore(series, occurrence.start)) },
+    { ...after, rrule: ruleFrom(draft.rrule, 0) },
+  );
 
   const newId = await prisma.$transaction(async (tx) => {
     const rrule = endBefore(series, occurrence.start);
@@ -650,6 +735,13 @@ async function updateFollowing(
     });
     await tx.eventException.deleteMany({
       where: { id: { in: later.map((each) => each.id).filter((each) => !moved.includes(each)) } },
+    });
+    await notifyChange(tx, {
+      actorUserId,
+      kind: "UPDATED",
+      eventId: created.id,
+      occurrence: { scope: "following", originalStart: occurrence.start },
+      details: detailsOf(after, changed),
     });
     return created.id;
   });
@@ -672,6 +764,7 @@ export async function deleteEvent(
     const found = await findOccurrence(id, target.originalStart);
     if (!found) return missingOrConflict(id);
     const { row, series, occurrence } = found;
+    const details = detailsOf(snapshotOf(currentOccurrence(row, series, occurrence)));
 
     if (target.scope === "this") {
       const cancelled = { isCancelled: true };
@@ -682,6 +775,11 @@ export async function deleteEvent(
         series,
         occurrence,
         cancelled,
+        {
+          kind: "DELETED",
+          occurrence: { scope: "this", originalStart: occurrence.start },
+          details,
+        },
       );
       return saved ? { ok: true } : missingOrConflict(id);
     }
@@ -694,15 +792,32 @@ export async function deleteEvent(
         const rrule = endBefore(series, occurrence.start);
         if (!(await bumpVersion(tx, id, expectedVersion, actorUserId, { rrule }))) return false;
         await tx.eventException.deleteMany({ where: { id: { in: later } } });
+        await notifyChange(tx, {
+          actorUserId,
+          kind: "DELETED",
+          eventId: id,
+          occurrence: { scope: "following", originalStart: occurrence.start },
+          details,
+        });
         return true;
       });
       return saved ? { ok: true } : missingOrConflict(id);
     }
   }
 
-  const saved = await prisma.$transaction((tx) =>
-    bumpVersion(tx, id, expectedVersion, actorUserId, { deletedAt: new Date() }),
-  );
+  const row = await prisma.event.findFirst({
+    where: { id, deletedAt: null },
+    include: eventInclude,
+  });
+  if (!row) return missingOrConflict(id);
+  const details = detailsOf(snapshotOf(toCalendarEvent(row)));
+  const saved = await prisma.$transaction(async (tx) => {
+    if (!(await bumpVersion(tx, id, expectedVersion, actorUserId, { deletedAt: new Date() }))) {
+      return false;
+    }
+    await notifyChange(tx, { actorUserId, kind: "DELETED", eventId: id, details });
+    return true;
+  });
   return saved ? { ok: true } : missingOrConflict(id);
 }
 

@@ -14,6 +14,11 @@ export const E2E_ENV = {
   USER_EMAIL_MAAYAN: "maayan@e2e.test",
   GOOGLE_CLIENT_ID: "e2e-client-id",
   GOOGLE_CLIENT_SECRET: "e2e-client-secret",
+  // Notifications on the phone: a key pair made for these tests only. Nothing is ever
+  // sent with it (the tests never reach a real push service).
+  VAPID_PUBLIC_KEY:
+    "BO_ooLnYIwEwKT4-h3iZK9Lul4WegP4Qf3lLcrEgoOC3-TtMFiPK3XIgxPrwlJCQEYmyQVcHK79529fZBmOo8R8",
+  VAPID_PRIVATE_KEY: "h1v3uLUQ7lCuUJr5G7Whf-tI4njTXpy5XTTceQk4wto",
 };
 
 export default defineConfig({

@@ -127,6 +127,48 @@ export async function insertEvent(event: TestEvent): Promise<string> {
   return id;
 }
 
+/**
+ * Inserts a notification straight into the test database: the other user's change to
+ * an event, as the app would have saved it. Both users must have signed in already.
+ */
+export async function insertNotification(notification: {
+  recipient: UserKey;
+  actor: UserKey;
+  kind: "CREATED" | "UPDATED" | "DELETED";
+  eventId: string;
+  /** What the notification keeps of the event (NotificationDetails). */
+  details: Record<string, unknown>;
+  scope?: "THIS" | "FOLLOWING";
+  originalStart?: string;
+}): Promise<string> {
+  const { rows } = await db.query<{ id: string; configKey: string }>(
+    'SELECT id, "configKey" FROM "user" WHERE "configKey" IN ($1, $2)',
+    [notification.recipient, notification.actor],
+  );
+  const idOf = (key: UserKey) => {
+    const row = rows.find((each) => each.configKey === key);
+    if (!row) throw new Error(`insertNotification: "${key}" must sign in first`);
+    return row.id;
+  };
+  const id = randomUUID();
+  await db.query(
+    `INSERT INTO "notification" (id, "recipientUserId", "actorUserId", kind, "eventId",
+       scope, "originalStart", details, "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())`,
+    [
+      id,
+      idOf(notification.recipient),
+      idOf(notification.actor),
+      notification.kind,
+      notification.eventId,
+      notification.scope ?? null,
+      notification.originalStart ?? null,
+      JSON.stringify(notification.details),
+    ],
+  );
+  return id;
+}
+
 /** The value of a Better Auth session cookie: the token, signed with the app secret. */
 function signedCookieValue(token: string) {
   const signature = createHmac("sha256", E2E_ENV.BETTER_AUTH_SECRET).update(token).digest("base64");

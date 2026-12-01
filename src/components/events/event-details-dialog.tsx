@@ -53,6 +53,9 @@ export function EventDetailsDialog({ event, color, onEdit, onDelete, onClose }: 
     <Dialog.Root
       open
       onOpenChange={(details) => !details.open && onClose()}
+      // As in the event form: focus leaving doesn't close it, only a click outside or
+      // Escape. Opened from the bell's list, focus may still move as the list goes.
+      onFocusOutside={(event) => event.preventDefault()}
       size={{ base: "full", md: "md" }}
       placement="center"
       scrollBehavior="inside"
