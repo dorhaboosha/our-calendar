@@ -19,6 +19,8 @@ self.addEventListener("push", (event) => {
   } catch {
     message = {};
   }
+  // "null", a number or a string: shown as an empty message.
+  if (typeof message !== "object" || message === null) message = {};
   // Every push shows a notification: browsers stop sending to a site that pushes
   // silently.
   event.waitUntil(

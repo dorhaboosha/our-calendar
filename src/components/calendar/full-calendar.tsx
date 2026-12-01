@@ -170,7 +170,8 @@ export function Calendar({
     pendingOpen.current = null;
     const search = withoutOpenEvent(window.location.search);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
-    if (match) setPanel({ kind: "details", event: match });
+    // A window the user opened meanwhile (a new event, say) stays.
+    if (match) setPanel((current) => current ?? { kind: "details", event: match });
   }, []);
   useEffect(
     () =>
@@ -211,6 +212,8 @@ export function Calendar({
   }
 
   function openNewEvent(click?: NewEventClick) {
+    // The user moved on: an event still waiting to open from a notification doesn't.
+    pendingOpen.current = null;
     const now = new Date();
     setPanel({
       kind: "create",
@@ -228,6 +231,7 @@ export function Calendar({
   // A click (or Enter) on an event opens its details. The event is as last loaded; if
   // it changed since, saving or deleting is refused and the calendar reloads it.
   function onEventClick(info: EventClickInfo) {
+    pendingOpen.current = null;
     setPanel({ kind: "details", event: info.event.extendedProps.event as CalendarEvent });
   }
 

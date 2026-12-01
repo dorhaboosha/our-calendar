@@ -102,6 +102,10 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
   const chosen = useRef<OpenEvent | null>(null);
 
   function choose(target: OpenEvent, event: MouseEvent) {
+    // A new tab or window (Ctrl, Cmd, Shift, a middle click): the browser's own way.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
     chosen.current = target;
     setRestoreFocus(false);

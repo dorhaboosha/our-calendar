@@ -152,25 +152,26 @@ export async function notifyChange(
         { kind: recent.kind, changed: earlier.changed },
         { kind: change.kind, changed: change.details.changed },
       );
-      await tx.notification.update({
-        where: { id: recent.id },
+      // Only while still unread: read just now, it stays as read, and this is a new one.
+      const { count } = await tx.notification.updateMany({
+        where: { id: recent.id, readAt: null },
         data: { kind, details: { ...change.details, changed }, updatedAt: now },
       });
-    } else {
-      await tx.notification.create({
-        data: {
-          recipientUserId,
-          actorUserId: change.actorUserId,
-          kind: change.kind,
-          eventId: change.eventId,
-          scope,
-          originalStart,
-          details: change.details,
-          createdAt: now,
-          updatedAt: now,
-        },
-      });
+      if (count === 1) continue;
     }
+    await tx.notification.create({
+      data: {
+        recipientUserId,
+        actorUserId: change.actorUserId,
+        kind: change.kind,
+        eventId: change.eventId,
+        scope,
+        originalStart,
+        details: change.details,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
   }
 }
 

@@ -360,6 +360,19 @@ function draftSnapshot(draft: EventDraft): EventSnapshot {
   };
 }
 
+/**
+ * A rule as seen from an occurrence on: its pattern, and where it ends from there (how
+ * many times are left after `before` of them, or its last date). For comparing a series
+ * with the one "this and following" makes from it.
+ */
+function ruleFrom(rrule: string | null, before: number): string | null {
+  if (!rrule) return null;
+  const count = countOf(rrule);
+  const until = rrule.split(";").find((part) => part.startsWith("UNTIL="));
+  const end = count !== null ? `COUNT=${count - before}` : (until ?? "");
+  return `${rulePattern(rrule)};${end}`;
+}
+
 /** By start; "YYYY-MM-DDT" sorts before any time on that day, so all-day events come first. */
 function sortKey(event: CalendarEvent): string {
   return event.isAllDay ? `${event.start}T` : event.start;
@@ -689,12 +702,18 @@ async function updateFollowing(
     { isAllDay: row.isAllDay, ...occurrence, rrule: row.rrule },
     draft,
   ).map((exception) => exception.id);
-  // The new series' end is counted from here, so only the rule's pattern is compared.
-  const before = snapshotOf(currentOccurrence(row, series, occurrence));
+  // Compared with the series itself from this occurrence on (its own changes aside: the
+  // later occurrences follow the series), and with where the repeat ends from here.
+  const before = snapshotOf({
+    ...toCalendarEvent(row),
+    isAllDay: row.isAllDay,
+    start: occurrence.start,
+    end: occurrence.end,
+  });
   const after = draftSnapshot(draft);
   const changed = changedFields(
-    { ...before, rrule: rulePattern(before.rrule) },
-    { ...after, rrule: rulePattern(after.rrule) },
+    { ...before, rrule: ruleFrom(row.rrule, countBefore(series, occurrence.start)) },
+    { ...after, rrule: ruleFrom(draft.rrule, 0) },
   );
 
   const newId = await prisma.$transaction(async (tx) => {

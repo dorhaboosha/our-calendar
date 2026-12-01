@@ -63,8 +63,9 @@ export function PushSettings({ publicKey }: { publicKey: string | null }) {
       const subscription = await currentSubscription();
       if (!subscription) return "off";
       // On here: make sure the server still has this device (it forgets ones that fail).
-      await subscribePushAction(subscription.toJSON()).catch(() => false);
-      return "on";
+      // Refused: off. Not reached (offline, say): still on, as far as we know.
+      const kept = await subscribePushAction(subscription.toJSON()).catch(() => null);
+      return kept === false ? "off" : "on";
     };
     decide()
       .catch((): State => "off")

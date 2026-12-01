@@ -340,6 +340,65 @@ describe("a series", () => {
     });
   });
 
+  it("this and following compares with the series, not with the occurrence's own changes", async () => {
+    const series = await create(yoga, maayanId);
+    const renamed = await update(
+      series,
+      { ...yoga, title: "Yoga special", startDate: "2026-12-17", endDate: "2026-12-17" },
+      maayanId,
+      { scope: "this", originalStart: at(17) },
+    );
+    await prisma.notification.updateMany({ data: { readAt: new Date() } });
+    // The occurrence already had this title; the ones after it get it now.
+    await update(
+      { ...series, version: renamed.version },
+      { ...yoga, title: "Yoga special", startDate: "2026-12-17", endDate: "2026-12-17" },
+      maayanId,
+      { scope: "following", originalStart: at(17) },
+    );
+    const notifications = await notificationsOf(dorId);
+    expect(notifications.at(-1)).toMatchObject({
+      scope: "FOLLOWING",
+      details: { changed: ["title"] },
+    });
+  });
+
+  it("this and following: the same times left is no change, fewer is", async () => {
+    const counted = { ...yoga, repeat: { ...yoga.repeat!, end: "count" as const, count: "5" } };
+    const series = await create(counted, maayanId);
+    await prisma.notification.updateMany({ data: { readAt: new Date() } });
+    // 3, 10, then 17, 24, 31: three left from the 17th.
+    const from17 = { ...counted, startDate: "2026-12-17", endDate: "2026-12-17" };
+    const split = await update(
+      series,
+      { ...from17, title: "Pilates", repeat: { ...counted.repeat, count: "3" } },
+      maayanId,
+      { scope: "following", originalStart: at(17) },
+    );
+    expect((await notificationsOf(dorId)).at(-1)).toMatchObject({
+      details: { changed: ["title"] },
+    });
+
+    await prisma.notification.updateMany({ data: { readAt: new Date() } });
+    // The new series is 17, 24, 31: two left from the 24th, and only one asked for.
+    await update(
+      split,
+      {
+        ...counted,
+        title: "Pilates",
+        startDate: "2026-12-24",
+        endDate: "2026-12-24",
+        repeat: { ...counted.repeat, count: "1" },
+      },
+      maayanId,
+      { scope: "following", originalStart: at(24) },
+    );
+    expect((await notificationsOf(dorId)).at(-1)).toMatchObject({
+      scope: "FOLLOWING",
+      details: { changed: ["repeat"] },
+    });
+  });
+
   it("deleting this and following, and the whole series", async () => {
     const series = await create(yoga, maayanId);
     await prisma.notification.updateMany({ data: { readAt: new Date() } });

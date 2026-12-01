@@ -162,11 +162,6 @@ async function sendToUser(
             urgency: "normal",
           },
         );
-        await prisma.pushSubscription.update({
-          where: { id: device.id },
-          data: { lastSuccessAt: now },
-        });
-        return true;
       } catch (error) {
         const status = error instanceof WebPushError ? error.statusCode : null;
         if (status === 404 || status === 410) {
@@ -177,6 +172,11 @@ async function sendToUser(
         }
         return false;
       }
+      // Sent. Noting when is only bookkeeping: failing at it doesn't undo the send.
+      await prisma.pushSubscription
+        .updateMany({ where: { id: device.id }, data: { lastSuccessAt: now } })
+        .catch(() => {});
+      return true;
     }),
   );
   return results.filter(Boolean).length;

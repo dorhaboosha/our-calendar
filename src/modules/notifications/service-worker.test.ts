@@ -80,7 +80,9 @@ describe("the service worker", () => {
     const { self, fire } = serviceWorker();
     await fire("push", { data: null });
     await fire("push", pushed("{not json"));
-    expect(self.registration.showNotification).toHaveBeenCalledTimes(2);
+    await fire("push", pushed(null));
+    await fire("push", pushed(42));
+    expect(self.registration.showNotification).toHaveBeenCalledTimes(4);
     expect(self.registration.showNotification).toHaveBeenLastCalledWith(
       "OurCalendar",
       expect.objectContaining({ body: "", data: { url: "/" } }),
