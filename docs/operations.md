@@ -72,6 +72,18 @@ Sources: [Calendar API quotas](https://developers.google.com/workspace/calendar/
   calendars in a short time (for example more than 60 calendars). The app creates one
   calendar per connection.
 
+### Notifications on the phone (Web Push)
+
+Library: [web-push](https://github.com/web-push-libs/web-push).
+
+- Sent through the browsers' push services (Apple's for the iPhones), which cost
+  nothing. A few notifications a day, one per change and device: nowhere near any
+  limit a push service sets.
+- Every push shows a notification: browsers stop delivering to a site whose pushes show
+  nothing.
+- Each send happens in the web server right after the change; it adds a few requests
+  to that one wake-up, nothing to Render's hours or Neon's compute.
+
 ## Checking actual use
 
 All read-only:
@@ -167,3 +179,6 @@ Measured use is recorded below and in the spec's decision log when checked.
 - **Render:** deploys, events and logs in the dashboard (logs kept 7 days on Hobby).
   Render restarts the service if the health check fails for a minute.
 - **Neon:** the Monitoring page (1 day of history) and the usage page above.
+- **Notifications on the phone:** a send that failed is logged as `Push failed:` with the
+  push service's status (never the device's address). A device the service says is
+  gone is deleted on its own; its user turns notifications on again in settings.

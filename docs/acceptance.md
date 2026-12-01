@@ -1,13 +1,15 @@
 # Acceptance criteria: where each one is checked
 
-The 22 criteria of spec section 14, each with the automated tests that check it and the
-check on the live site. Gone through on **2026-11-28**, at the end of Phase 5.
+The criteria of spec section 14, each with the automated tests that check it and the
+check on the live site. Criteria 1-22 were gone through on **2026-11-28**, at the end of
+Phase 5; 23-27 (notifications) were added in Phase 6.
 
 - **Unit:** `src/**/*.test.ts`. **Integration:** `tests/integration` (a real Postgres,
   and a fake Google, [`fake-google.ts`](../tests/integration/fake-google.ts)).
   **E2E:** `tests/e2e` (Playwright, the production build, desktop and phone).
 - **Live** checks are done on https://our-calendar-ay05.onrender.com with the real
-  Google accounts after each phase is deployed. The Phase 5 live check is below.
+  Google accounts after each phase is deployed. The Phase 5 and Phase 6 live checks are
+  below.
 
 | #   | Criterion                                                         | Automated tests                                                                                                                                                                                                                                                                                                                                                                     | Live                                                                  |
 | --- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -33,6 +35,11 @@ check on the live site. Gone through on **2026-11-28**, at the end of Phase 5.
 | 20  | The other user's changes show on return or reconnection, keeping an open form | E2E `refresh.spec.ts` "returning to the page loads the events again, keeping an open form and its text", "a return and a reconnection together load once"                                                                                                                                                                                                                    | Phase 5 live check, iPhone                                            |
 | 21  | On a phone every control is at least 44×44, except events in the calendar | E2E `touch-targets.spec.ts` (every phone screen)                                                                                                                                                                                                                                                                                                                         | —                                                                     |
 | 22  | A failed load is retried and the calendar updates when access is back, even without an `online` event; the notice then goes | `refresh.test.ts`; E2E `refresh.spec.ts` "a failed load shows the notice, and is tried again until it works" (no `online` event)                                                                                                                                                                                                                              | —                                                                     |
+| 23  | A created, changed or deleted event tells the other user once, not the one who made it; a series once; changes in a row merge | `notifications.test.ts` (unit: changed fields, merging); integration `notifications.test.ts` (who is told, changes and deletions, changes in a row, a series, keeping); E2E `notifications.spec.ts` "a change made in the app reaches the other user's bell, not one's own" | **Phase 6 live check** |
+| 24  | The bell counts what's unread; opening the list marks it read; a notification opens its event on its date | `display.test.ts`, `open-event.test.ts`; integration `notifications-list.test.ts`; E2E `notifications.spec.ts` (counting and reading, opening on the calendar and from another page, a deletion, return to the app), `accessibility.spec.ts`, `touch-targets.spec.ts` | **Phase 6 live check** |
+| 25  | Turned on in settings, the installed app on an iPhone gets notifications while closed, and a tap opens the event | `service-worker.test.ts`; integration `push.test.ts` (sending, with a fake push service); E2E `push.spec.ts` (turning on and off, refused, Safari outside the installed app) | **Phase 6 live check** |
+| 26  | A failed push neither fails nor slows the save; a device that is gone is deleted | integration `push.test.ts` "a device the push service says is gone is deleted; other failures keep it", "no devices: nothing sent..." (sent after the response, with `after()`) | — |
+| 27  | The service worker caches nothing: without a connection the app behaves as in criterion 19 | `service-worker.test.ts` "handles only install, activate, push and taps: no fetch, so nothing is cached"; E2E `push.spec.ts` "the service worker is served fresh, for notifications only" | **Phase 6 live check** |
 
 ## Phase 5 live check
 
@@ -63,3 +70,19 @@ Android wasn't checked on a phone (its manifest and icons are covered by `pwa.sp
 6. **Still to check, a few days after merging:** the scheduled export runs at 7 and 37
    minutes past, and how often it really runs (see
    [operations](operations.md#measured-use)); Neon's compute sleeps between runs.
+
+## Phase 6 live check
+
+On the live site, after merging, on both iPhones (each in the app installed on the home
+screen):
+
+1. **Turning on:** in settings, "התראות לטלפון" turns on, after the iPhone asks for
+   permission; "שליחת התראת ניסיון" arrives.
+2. **A new event, a change and a deletion** by one user arrive on the other's phone
+   while the app is closed: the words, and that a change to the same event replaces the
+   notification. Tapping one opens the event.
+3. **The bell** on both phones and on a computer: the count, the list, marking read,
+   and opening an event.
+4. **Without a connection:** with notifications on, airplane mode still shows the notice
+   and saving still fails (the service worker caches nothing).
+5. **Turning off** on one phone: no more notifications there.
