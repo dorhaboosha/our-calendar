@@ -35,9 +35,16 @@ export function CalendarFilterChips({ owners, ownerColors, categories, filters, 
   const hiddenCategoryCount = filters.hiddenCategories.length;
 
   return (
-    <Stack gap="2" mb="3">
+    <Stack gap="2" mb={{ base: "0", md: "3" }}>
       <HStack role="group" aria-labelledby={`${id}-owners`} gap="2" wrap="wrap">
-        <Text id={`${id}-owners`} fontSize="sm" color="fg.muted" minW="16">
+        {/* Not shown on phones, to save room; screen readers still hear it. */}
+        <Text
+          id={`${id}-owners`}
+          fontSize="sm"
+          color="fg.muted"
+          minW="16"
+          display={{ base: "none", md: "block" }}
+        >
           {t("owners")}
         </Text>
         {owners.map((owner) => {
@@ -61,6 +68,8 @@ export function CalendarFilterChips({ owners, ownerColors, categories, filters, 
         <Button
           size="xs"
           variant="outline"
+          borderRadius="full"
+          px="3"
           hideFrom="md"
           aria-expanded={categoriesOpen}
           aria-controls={`${id}-category-row`}
@@ -90,7 +99,13 @@ export function CalendarFilterChips({ owners, ownerColors, categories, filters, 
         wrap="wrap"
         display={{ base: categoriesOpen ? "flex" : "none", md: "flex" }}
       >
-        <Text id={`${id}-categories`} fontSize="sm" color="fg.muted" minW="16">
+        <Text
+          id={`${id}-categories`}
+          fontSize="sm"
+          color="fg.muted"
+          minW="16"
+          display={{ base: "none", md: "block" }}
+        >
           {t("categories")}
         </Text>
         {categories.map((category) => (
@@ -128,6 +143,7 @@ function Chip({
     <Button
       size="xs"
       borderRadius="full"
+      px={{ base: color ? "3.5" : "2.5", md: "2.5" }}
       aria-pressed={shown}
       variant={shown ? (color ? "solid" : "subtle") : "outline"}
       textDecoration={shown ? undefined : "line-through"}

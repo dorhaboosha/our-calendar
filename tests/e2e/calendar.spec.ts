@@ -227,6 +227,12 @@ test.describe("navigation", () => {
     const picker = page.getByLabel("מעבר לתאריך");
     await page.goto("/?view=day");
     await expect(event(page, "רופא שיניים")).toBeVisible();
+    // On a phone the field lies over the date: tapping the date opens the picker.
+    if (test.info().project.name === "mobile") {
+      const box = (await title(page).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(picker).toBeFocused();
+    }
     await picker.focus();
     // Moving to another month keeps the day number: the picker stays open meanwhile.
     await picker.fill("2027-03-05");

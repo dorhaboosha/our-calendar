@@ -14,7 +14,7 @@ export default function HomePage() {
   const t = useTranslations();
 
   return (
-    <Box as="main" px={{ base: "4", md: "6" }} py="6" maxW="6xl" mx="auto">
+    <Box as="main" px={{ base: "4", md: "6" }} py={{ base: "3", md: "6" }} maxW="6xl" mx="auto">
       <Stack gap="6">
         <Heading size="2xl" srOnly>
           {t("home.title")}

@@ -91,7 +91,7 @@ test("the calendar, the event form and the event dialogs @mobile", async ({ page
   await expect(pilates).toBeVisible();
   expect(await smallTargets(page), "day view").toEqual([]);
   expect(await zoomingFields(page), "the calendar's fields").toEqual([]);
-  await page.getByRole("button", { name: "סינון לפי קטגוריה" }).click();
+  await page.getByRole("button", { name: "קטגוריות" }).click();
   expect(await smallTargets(page), "category filters").toEqual([]);
   await calendar.getByRole("tab", { name: "חודש" }).click();
   expect(await smallTargets(page), "month view").toEqual([]);

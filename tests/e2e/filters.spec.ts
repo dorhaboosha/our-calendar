@@ -125,7 +125,7 @@ test("a link with filters opens with them, ignoring unknown keys", async ({ page
   await expect(categoryChip(page, "אירוע זוגי")).toHaveAttribute("aria-pressed", "false");
 });
 
-const categoriesToggle = (page: Page) => page.getByRole("button", { name: /סינון לפי קטגוריה/ });
+const categoriesToggle = (page: Page) => page.getByRole("button", { name: /קטגוריות/ });
 
 test("on a computer the categories are always shown, with no toggle", async ({ page }) => {
   test.skip(test.info().project.name === "mobile", "computer only");
@@ -153,10 +153,10 @@ test("on a phone the categories fold behind a button @mobile", async ({ page }) 
   // Folded again, the button still says something is hidden, and "show all" stays at hand.
   await categoriesToggle(page).click();
   await expect(page.getByRole("group", { name: "קטגוריות" })).toBeHidden();
-  await expect(categoriesToggle(page)).toHaveText("סינון לפי קטגוריה (אחת מוסתרת)");
+  await expect(categoriesToggle(page)).toHaveText("קטגוריות (אחת מוסתרת)");
   await showAll(page).click();
   await expect(event(page, "רופא שיניים")).toBeVisible();
-  await expect(categoriesToggle(page)).toHaveText("סינון לפי קטגוריה");
+  await expect(categoriesToggle(page)).toHaveText("קטגוריות");
 });
 
 test("saving an event the filters would hide shows its owner and category again", async ({

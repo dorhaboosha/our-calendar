@@ -5,7 +5,7 @@ import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import "./calendar.css";
 
-import { Box, Button, Field, HStack, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Field, HStack, IconButton, Input, Text } from "@chakra-ui/react";
 import FullCalendar, {
   type CalendarRef,
   type DateClickInfo,
@@ -22,7 +22,7 @@ import interactionPlugin from "@fullcalendar/react/interaction";
 import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { appConfig } from "@/config/app.config";
 import { reportRequest } from "@/components/connection/connection-state";
 import { DeleteEventDialog } from "@/components/events/delete-event-dialog";
@@ -71,6 +71,28 @@ const EVENT_DISPLAY = "block";
 const OWNER_KEYS = [...appConfig.users.map((user) => user.key), SHARED_OWNER];
 const ignoreFailure = () => {};
 
+const phoneScreen = () => window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`);
+function subscribeToPhoneScreen(onChange: () => void) {
+  const query = phoneScreen();
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const isPhoneScreen = () => phoneScreen().matches;
+
+// On a phone, three rows: moving around, where the date itself opens the date picker;
+// the views; and the filters (styled in calendar.css).
+const TOOLBAR = {
+  start: "prev,next today",
+  center: "title",
+  end: "dayGridMonth,timeGridWeek,timeGridDay",
+};
+const PHONE_TOOLBAR = {
+  start: "prev,next title,goToDate today",
+  center: "dayGridMonth,timeGridWeek,timeGridDay",
+  end: "filters",
+};
+const toolbarSectionClass = (info: { name: string }) => `toolbar-${info.name}`;
+
 /** A filtered-out event stays loaded, with display "none". */
 function displayFor(event: CalendarEvent, filters: CalendarFilters) {
   return isVisible(event, filters) ? EVENT_DISPLAY : "none";
@@ -102,12 +124,8 @@ export function Calendar({
   const calendarRef = useRef<CalendarRef>(null);
   // Where to open: the URL's view and date, or the defaults. This component renders in
   // the browser only, so reading window here is safe.
-  const [initial] = useState(() =>
-    readCalendarPlace(
-      window.location.search,
-      window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`).matches,
-    ),
-  );
+  const [initial] = useState(() => readCalendarPlace(window.location.search, isPhoneScreen()));
+  const isPhone = useSyncExternalStore(subscribeToPhoneScreen, isPhoneScreen, () => false);
   const [isTimeGrid, setIsTimeGrid] = useState(initial.view !== "month");
   const [currentDate, setCurrentDate] = useState(
     initial.date ?? toLocal(new Date(), appConfig.timeZone).date,
@@ -390,40 +408,64 @@ export function Calendar({
     [categoryLabels],
   );
 
+  const dateInput = (
+    <Input
+      type="date"
+      size="sm"
+      value={currentDate}
+      onChange={(event) => {
+        const value = event.target.value;
+        // An iPhone keeps its date picker open after a pick, until the field loses
+        // focus. Let go of it once a day is tapped: the day of the month changes.
+        // Not while moving between months or years, which keeps the day number.
+        // Touch screens only: on a computer a date may be typed digit by digit,
+        // and each digit of the year already makes a valid date.
+        const dayPicked = isLocalDate(value) && value.slice(8) !== currentDate.slice(8);
+        goToDate(value);
+        if (dayPicked && matchMedia("(pointer: coarse)").matches) event.target.blur();
+      }}
+    />
+  );
+
+  const filterChips = (
+    <CalendarFilterChips
+      owners={[
+        ...appConfig.users.map((user) => ({ key: user.key, label: user.displayName })),
+        { key: SHARED_OWNER, label: t("common.shared") },
+      ]}
+      ownerColors={ownerColors}
+      categories={Object.entries(categoryLabels).map(([key, label]) => ({ key, label }))}
+      filters={filters}
+      onChange={setFilters}
+    />
+  );
+
   return (
     <Box>
-      <HStack mb="3" gap="3" align="end" wrap="wrap">
-        <Button onClick={() => openNewEvent()}>{newEventLabel}</Button>
-        <Field.Root maxW="xs">
-          <Field.Label>{goToDateLabel}</Field.Label>
-          <Input
-            type="date"
-            size="sm"
-            value={currentDate}
-            onChange={(event) => {
-              const value = event.target.value;
-              // An iPhone keeps its date picker open after a pick, until the field loses
-              // focus. Let go of it once a day is tapped: the day of the month changes.
-              // Not while moving between months or years, which keeps the day number.
-              // Touch screens only: on a computer a date may be typed digit by digit,
-              // and each digit of the year already makes a valid date.
-              const dayPicked = isLocalDate(value) && value.slice(8) !== currentDate.slice(8);
-              goToDate(value);
-              if (dayPicked && matchMedia("(pointer: coarse)").matches) event.target.blur();
-            }}
-          />
-        </Field.Root>
-      </HStack>
-      <CalendarFilterChips
-        owners={[
-          ...appConfig.users.map((user) => ({ key: user.key, label: user.displayName })),
-          { key: SHARED_OWNER, label: t("common.shared") },
-        ]}
-        ownerColors={ownerColors}
-        categories={Object.entries(categoryLabels).map(([key, label]) => ({ key, label }))}
-        filters={filters}
-        onChange={setFilters}
-      />
+      {isPhone ? (
+        <IconButton
+          aria-label={newEventLabel}
+          onClick={() => openNewEvent()}
+          position="fixed"
+          bottom="calc(1.25rem + env(safe-area-inset-bottom))"
+          insetEnd="5"
+          zIndex="docked"
+          boxSize="14"
+          borderRadius="full"
+          boxShadow="lg"
+        >
+          <PlusIcon />
+        </IconButton>
+      ) : (
+        <HStack mb="3" gap="3" align="end" wrap="wrap">
+          <Button onClick={() => openNewEvent()}>{newEventLabel}</Button>
+          <Field.Root maxW="xs">
+            <Field.Label>{goToDateLabel}</Field.Label>
+            {dateInput}
+          </Field.Root>
+        </HStack>
+      )}
+      {!isPhone && filterChips}
       {panel?.kind === "create" && (
         <EventFormDialog
           initialValues={panel.values}
@@ -488,10 +530,19 @@ export function Calendar({
           timeZone={appConfig.timeZone}
           initialView={CALENDAR_VIEWS[initial.view]}
           initialDate={initial.date ?? undefined}
-          headerToolbar={{
-            start: "prev,next today",
-            center: "title",
-            end: "dayGridMonth,timeGridWeek,timeGridDay",
+          headerToolbar={isPhone ? PHONE_TOOLBAR : TOOLBAR}
+          toolbarSectionClass={toolbarSectionClass}
+          toolbarElements={{
+            filters: () => filterChips,
+            // Next to the title; the field itself lies over both, unseen, so a tap on the
+            // date opens the phone's own date picker.
+            goToDate: () => (
+              <Field.Root className="go-to-date">
+                <ChevronDownIcon />
+                <Field.Label srOnly>{goToDateLabel}</Field.Label>
+                {dateInput}
+              </Field.Root>
+            ),
           }}
           events={fetchEvents}
           // Failures are handled in fetchEvents; this keeps FullCalendar from logging them.
@@ -511,5 +562,40 @@ export function Calendar({
         />
       </Box>
     </Box>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      focusable="false"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+      aria-hidden
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }
