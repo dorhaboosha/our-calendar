@@ -31,6 +31,7 @@ import { EventFormDialog } from "@/components/events/event-form-dialog";
 import { EditScopeDialog } from "@/components/events/repeat-scope";
 import { getEventAction } from "@/app/(app)/event-actions";
 import type { CalendarEvent, OccurrenceTarget } from "@/modules/events/events";
+import type { OpenEvent } from "@/modules/notifications/notifications";
 import type { RepeatScope } from "@/modules/events/recurrence";
 import {
   type EventFormValues,
@@ -96,6 +97,13 @@ const toolbarSectionClass = (info: { name: string }) => `toolbar-${info.name}`;
 /** A filtered-out event stays loaded, with display "none". */
 function displayFor(event: CalendarEvent, filters: CalendarFilters) {
   return isVisible(event, filters) ? EVENT_DISPLAY : "none";
+}
+
+/** Takes the event to open out of the URL. */
+function forgetLinkedEvent() {
+  const search = withoutOpenEvent(window.location.search);
+  if (search === window.location.search) return;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
 }
 
 /** The window open over the calendar, if any. */
@@ -180,39 +188,41 @@ export function Calendar({
   const pendingOpen = useRef(linkedEvent);
   // Whether the events on screen are still loading: then their load opens the event.
   const loading = useRef(false);
-  const openPending = useCallback((events: CalendarEvent[], giveUp: boolean) => {
+  const openPending = useCallback((events: CalendarEvent[]) => {
     const target = pendingOpen.current;
     if (!target) return;
     const match = events.find((event) => isOpenEvent(event, target, appConfig.timeZone));
-    if (!match && !giveUp) return;
     pendingOpen.current = null;
-    const search = withoutOpenEvent(window.location.search);
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
     // A window the user opened meanwhile (a new event, say) stays.
     if (match) setPanel((current) => current ?? { kind: "details", event: match });
+    else forgetLinkedEvent();
   }, []);
-  useEffect(
-    () =>
-      onOpenEventRequest((target) => {
-        const api = calendarRef.current?.getApi();
-        if (!api) return;
-        pendingOpen.current = target;
-        // Its date already on screen and loaded: open it now (no load follows).
-        // Otherwise the load of its dates opens it.
-        const from = toLocal(api.view.activeStart, appConfig.timeZone).date;
-        const to = toLocal(api.view.activeEnd, appConfig.timeZone).date;
-        const shown = from <= target.date && target.date < to;
-        api.gotoDate(target.date);
-        if (shown && !loading.current) {
-          openPending(
-            api.getEvents().map((event) => event.extendedProps.event as CalendarEvent),
-            true,
-          );
-        }
-      }),
-    [openPending],
-  );
   const refetchEvents = useCallback(() => calendarRef.current?.getApi().refetchEvents(), []);
+  useEffect(() => {
+    const open = (target: OpenEvent) => {
+      const api = calendarRef.current?.getApi();
+      if (!api) return;
+      pendingOpen.current = target;
+      // The load of its dates opens it. If they are on screen already they load again:
+      // the event may have been added or changed since.
+      const from = toLocal(api.view.activeStart, appConfig.timeZone).date;
+      const to = toLocal(api.view.activeEnd, appConfig.timeZone).date;
+      const shown = from <= target.date && target.date < to;
+      api.gotoDate(target.date);
+      if (shown && !loading.current) api.refetchEvents();
+    };
+    // Next.js keeps a page left for another one, and this runs again on coming back to
+    // it: the link may then have an event the calendar didn't open with.
+    const linked = readOpenEvent(window.location.search);
+    if (linked && !pendingOpen.current) open(linked);
+    return onOpenEventRequest(open);
+  }, []);
+  // The link keeps the event until its window closes: coming from another page, Next.js
+  // may mount the calendar twice, and the second one has to open it again.
+  // After the effect above, which reads the link.
+  useEffect(() => {
+    if (panel === null && !pendingOpen.current) forgetLinkedEvent();
+  }, [panel]);
   // Loads again on return and when back online, and retries a failed load (spec 4.5).
   // Open windows and typed text stay: only the events on screen are replaced.
   const refresher = useRefreshOnReturn(refetchEvents);
@@ -365,7 +375,7 @@ export function Calendar({
         refresher.loadSucceeded();
         loading.current = false;
         reportRequest(true);
-        openPending(events, true);
+        openPending(events);
       }
       return events.map((event) => {
         const color = ownerColors[event.owner] ?? appConfig.sharedColor;

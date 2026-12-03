@@ -105,7 +105,26 @@ test("a notification opens its event, on the calendar and from another page", as
   await list(page).getByRole("link", { name: /יוגה/ }).click();
   await expect(page.getByRole("dialog", { name: "יוגה" })).toBeVisible();
   await expect(page).toHaveURL(/date=2026-12-10/);
+  await details.getByRole("button", { name: "סגירה" }).first().click();
+  await expect(details).toBeHidden();
   await expect(page).not.toHaveURL(/event=/);
+
+  // The same from settings opened inside the app: the calendar visited before is kept.
+  await page.getByRole("banner").getByRole("link", { name: "הגדרות" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await bell(page).click();
+  await list(page).getByRole("link", { name: /יוגה/ }).click();
+  await expect(details).toBeVisible();
+});
+
+test("a notification opens an event added after the calendar loaded", async ({ page }) => {
+  await page.goto("/?view=month&date=2026-12-01");
+  await expect(page.getByTestId("calendar").getByRole("tab", { name: "חודש" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await maayanAddedYoga();
+  await bell(page).click();
+  await list(page).getByRole("link", { name: /יוגה/ }).click();
+  await expect(page.getByRole("dialog", { name: "יוגה" })).toBeVisible();
 });
 
 test("a deletion says what was deleted, with nothing to open", async ({ page }) => {
