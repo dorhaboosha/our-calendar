@@ -20,14 +20,75 @@
   outline-offset: -2px;
 }
 
-/* Phones: a smaller toolbar title, and toolbar sections wrap instead of overflowing. */
-@media (max-width: 640px) {
-  [data-testid="calendar"] h2 {
-    font-size: 1.1rem;
+/* Phones (PHONE_MAX_WIDTH): a light toolbar in three rows: moving around,
+   the views with a new event, and the filters. */
+@media (max-width: 767px) {
+  [data-testid="calendar"] .toolbar-start,
+  [data-testid="calendar"] .toolbar-center {
+    --fc-classic-button: #f1f5f9;
+    --fc-classic-button-border: #f1f5f9;
+    --fc-classic-button-strong: #e2e8f0;
+    --fc-classic-button-strong-border: #e2e8f0;
+    --fc-classic-button-foreground: #1e293b;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
   }
-  [data-testid="calendar"] [role="toolbar"],
-  [data-testid="calendar"] .fc-classic-toolbar {
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  [data-testid="calendar"] .toolbar-end {
+    flex: 1 1 100%;
+  }
+  [data-testid="calendar"] .toolbar-start [role="heading"] {
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+
+  [data-testid="calendar"] [role="tablist"],
+  [data-testid="calendar"] [role="tab"] {
+    flex: 1;
+  }
+  [data-testid="calendar"] [role="tab"] {
+    justify-content: center;
+  }
+  [data-testid="calendar"] [role="tab"][aria-selected="true"] {
+    --fc-classic-button-strong: #334155;
+    --fc-classic-button-strong-border: #334155;
+    --fc-classic-button-foreground: #fff;
+  }
+
+  /* Month view's "+3": higher than its one line, so it's easier to tap. A tap that misses
+     it starts a new event. */
+  [data-testid="calendar"] .more-link {
+    min-height: 24px;
+    align-items: center;
+  }
+
+  /* The date picker's field lies over the title, unseen. */
+  [data-testid="calendar"] .toolbar-start > :has(.go-to-date) {
+    position: relative;
+    min-height: 44px;
+    gap: 0.25rem;
+    border-radius: 0.25rem;
+  }
+  [data-testid="calendar"] .toolbar-start > :has(.go-to-date input:focus-visible) {
+    outline: 2px solid var(--fc-classic-button-outline);
+  }
+  .go-to-date {
+    position: static;
+    width: auto;
+  }
+  .go-to-date input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  /* Chrome opens the picker from the field's icon only: make it as big as the field. */
+  .go-to-date input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
   }
 }

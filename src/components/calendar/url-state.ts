@@ -13,8 +13,9 @@ export const CALENDAR_VIEWS = {
 export type CalendarViewName = keyof typeof CALENDAR_VIEWS;
 export type FullCalendarView = (typeof CALENDAR_VIEWS)[CalendarViewName];
 
-/** Screens up to this width count as phones and open in day view. */
-export const PHONE_MAX_WIDTH = 640;
+/** Screens up to this width count as phones (Chakra's "md" starts above it, and calendar.css
+    repeats it): the phone layout, and day view to start with. */
+export const PHONE_MAX_WIDTH = 767;
 
 export type CalendarPlace = {
   view: CalendarViewName;

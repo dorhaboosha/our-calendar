@@ -13,6 +13,8 @@ import { EmotionRegistry } from "./emotion-registry";
 const system = createSystem(
   defaultConfig,
   defineConfig({
+    // Phones: the header stays at the top, so what is scrolled to stops below it.
+    globalCss: { html: { scrollPaddingTop: { base: "20", md: "0" } } },
     theme: {
       tokens: {
         fonts: {

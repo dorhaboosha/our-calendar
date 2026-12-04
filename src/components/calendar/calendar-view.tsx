@@ -8,5 +8,8 @@ import dynamic from "next/dynamic";
 // difference), which would make hydration fail.
 export const CalendarView = dynamic(
   () => import("./full-calendar").then((module) => module.Calendar),
-  { ssr: false, loading: () => <Skeleton h="xl" data-testid="calendar-loading" /> },
+  {
+    ssr: false,
+    loading: () => <Skeleton h={{ base: "full", md: "xl" }} data-testid="calendar-loading" />,
+  },
 );

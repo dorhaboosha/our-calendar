@@ -164,6 +164,51 @@ test("the calendar fits a phone screen, in month and day views @mobile", async (
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${testInfo.project.name}-day.png` });
 });
 
+test("on a phone the calendar fills the screen, and the page itself doesn't scroll @mobile", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== "mobile", "phone only");
+  for (let hour = 12; hour < 17; hour++) {
+    await insertEvent({
+      title: `פגישה ${hour}`,
+      owner: "dor",
+      start: `2026-11-05T${hour}:00:00+02:00`,
+      end: `2026-11-05T${hour}:30:00+02:00`,
+    });
+  }
+  const calendar = page.getByTestId("calendar");
+  for (const view of ["day", "week", "month"]) {
+    await page.goto(`/?view=${view}`);
+    await expect(event(page, "רופא שיניים")).toBeVisible();
+    const pageScroll = () =>
+      page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(await pageScroll(), view).toBeLessThanOrEqual(0);
+    const box = (await calendar.boundingBox())!;
+    const left = page.viewportSize()!.height - (box.y + box.height);
+    expect(left, view).toBeGreaterThanOrEqual(0);
+    expect(left, view).toBeLessThan(20);
+    // Open categories take their room from the calendar, not from the page.
+    await page.getByRole("button", { name: "קטגוריות" }).click();
+    await expect(page.getByRole("button", { name: "אירוע זוגי", exact: true })).toBeVisible();
+    expect(await pageScroll(), `${view}, categories open`).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "קטגוריות" }).click();
+  }
+
+  // Month view folds what doesn't fit behind a "+N" that is easy to tap and stays inside
+  // its day: the next week starts below it.
+  const more = calendar.getByRole("button", { name: /^\+\d/ });
+  const day = calendar.getByRole("cell", { name: /^5 בנובמבר/ });
+  expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  const room = async () => {
+    const [dayBox, moreBox] = [(await day.boundingBox())!, (await more.boundingBox())!];
+    return dayBox.y + dayBox.height - (moreBox.y + moreBox.height);
+  };
+  await expect.poll(room).toBeGreaterThanOrEqual(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mobile-more.png` });
+  await more.tap();
+  await expect(page.getByRole("dialog").getByText("פגישה 16")).toBeVisible();
+});
+
 test.describe("navigation", () => {
   const title = (page: import("@playwright/test").Page) =>
     page.getByTestId("calendar").getByRole("heading", { level: 2 });
@@ -227,6 +272,12 @@ test.describe("navigation", () => {
     const picker = page.getByLabel("מעבר לתאריך");
     await page.goto("/?view=day");
     await expect(event(page, "רופא שיניים")).toBeVisible();
+    // On a phone the field lies over the date: tapping the date opens the picker.
+    if (test.info().project.name === "mobile") {
+      const box = (await title(page).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(picker).toBeFocused();
+    }
     await picker.focus();
     // Moving to another month keeps the day number: the picker stays open meanwhile.
     await picker.fill("2027-03-05");

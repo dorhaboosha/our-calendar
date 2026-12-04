@@ -4,7 +4,8 @@ import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
-export function SignOutButton({ label }: { label: string }) {
+/** Signing out, for the button and the phone menu. */
+export function useSignOut() {
   const [pending, setPending] = useState(false);
 
   async function signOut() {
@@ -24,6 +25,12 @@ export function SignOutButton({ label }: { label: string }) {
     // and the calendar would keep asking for events without a session).
     window.location.replace("/login");
   }
+
+  return { signOut, pending };
+}
+
+export function SignOutButton({ label }: { label: string }) {
+  const { signOut, pending } = useSignOut();
 
   return (
     <Button onClick={signOut} loading={pending} variant="outline" size="sm">

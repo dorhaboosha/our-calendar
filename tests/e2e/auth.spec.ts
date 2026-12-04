@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 
 test.describe("signed out", () => {
@@ -88,6 +89,46 @@ test.describe("signed in", () => {
       "aria-current",
       "page",
     );
+  });
+
+  test("on a phone: one row that stays at the top, and a menu @mobile", async ({
+    page,
+    signInAs,
+  }) => {
+    test.skip(test.info().project.name !== "mobile", "phone only");
+    await signInAs("dor");
+    await page.goto("/settings");
+    const header = page.getByRole("banner");
+    const menuButton = header.getByRole("button", { name: "תפריט" });
+    const menu = page.getByRole("menu", { name: "תפריט" });
+    expect((await header.boundingBox())!.height).toBeLessThan(60);
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    expect((await header.boundingBox())!.y).toBe(0);
+
+    await menuButton.click();
+    await expect(menu).toContainText("שלום, דור");
+    await expect(menu.getByRole("menuitem", { name: "הגדרות" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    for (const item of await menu.getByRole("menuitem").all()) {
+      // Rounded: the menu may still be growing in.
+      expect(Math.round((await item.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    }
+    const axe = await new AxeBuilder({ page }).include('[role="menu"]').analyze();
+    expect(axe.violations).toEqual([]);
+    if (process.env.E2E_SCREENSHOTS) {
+      await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/mobile-menu.png` });
+    }
+    await menu.getByRole("menuitem", { name: "יומן" }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByTestId("calendar")).toBeVisible();
+    await expect(menu).toBeHidden();
+
+    await menuButton.click();
+    await menu.getByRole("menuitem", { name: "התנתקות" }).click();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test("the login page sends a signed-in user home", async ({ page, signInAs }) => {

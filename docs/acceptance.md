@@ -89,3 +89,14 @@ app installed on the home screen) and on a computer. Every step passed.
    notice and saving still failed.
 5. **Turning off** on one phone: no more notifications there, while the bell still had
    them.
+
+## Phone design live check
+
+To do after merging, on the live site, in the app installed on an iPhone:
+
+1. Tapping a field doesn't zoom the page.
+2. The top of the screen isn't blurred while scrolling.
+3. Tapping the date opens the date picker, and picking a day closes it.
+4. Only the calendar scrolls, in the week and day views; the month fits the screen.
+5. A new event's form fits the screen, and the keyboard opens only on tapping a field.
+6. Tapping a notification in the bell while in settings opens its event.

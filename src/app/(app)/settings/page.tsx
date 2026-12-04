@@ -20,7 +20,7 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   );
 
   return (
-    <Box as="main" px={{ base: "4", md: "6" }} py="6" maxW="2xl" mx="auto">
+    <Box as="main" px={{ base: "4", md: "6" }} py="6" w="full" maxW="2xl" mx="auto">
       <Stack gap="6">
         <Heading size="2xl">{t("title")}</Heading>
         <SettingsSection id="my-color" title={t("colorTitle")} help={t("colorHelp")}>

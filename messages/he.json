@@ -27,6 +27,7 @@
     "signOut": "התנתקות",
     "exportNeedsAction": "ייצוא ל-Google: נדרשת פעולה",
     "nav": "ניווט ראשי",
+    "menu": "תפריט",
     "home": "יומן",
     "settings": "הגדרות"
   },
@@ -72,8 +73,8 @@
     "filters": {
       "owners": "אירועים של",
       "categories": "קטגוריות",
-      "categoriesToggle": "סינון לפי קטגוריה",
-      "categoriesToggleHidden": "סינון לפי קטגוריה ({count, plural, one {אחת מוסתרת} other {# מוסתרות}})",
+      "categoriesToggle": "קטגוריות",
+      "categoriesToggleHidden": "קטגוריות ({count, plural, one {אחת מוסתרת} other {# מוסתרות}})",
       "showAll": "הצגת הכול"
     }
   },

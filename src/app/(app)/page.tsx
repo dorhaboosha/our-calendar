@@ -1,4 +1,4 @@
-import { Box, Heading, Skeleton, Stack } from "@chakra-ui/react";
+import { Box, Heading, Skeleton } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -14,16 +14,27 @@ export default function HomePage() {
   const t = useTranslations();
 
   return (
-    <Box as="main" px={{ base: "4", md: "6" }} py="6" maxW="6xl" mx="auto">
-      <Stack gap="6">
+    // On a phone the calendar fills what is left of the screen below the header, so only
+    // the calendar scrolls, not the page too. On a very low screen the page still does.
+    <Box
+      as="main"
+      flex="1 0 {sizes.lg}"
+      position="relative"
+      w="full"
+      maxW="6xl"
+      mx="auto"
+      px={{ md: "6" }}
+      py={{ md: "6" }}
+    >
+      <Box position={{ base: "absolute", md: "static" }} inset="0" p={{ base: "3", md: "0" }}>
         <Heading size="2xl" srOnly>
           {t("home.title")}
         </Heading>
         {/* The owner filter chips above the calendar double as its color legend. */}
-        <Suspense fallback={<Skeleton h="xl" />}>
+        <Suspense fallback={<Skeleton h={{ base: "full", md: "xl" }} />}>
           <Calendar />
         </Suspense>
-      </Stack>
+      </Box>
     </Box>
   );
 }

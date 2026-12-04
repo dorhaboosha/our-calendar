@@ -48,6 +48,17 @@ async function smallTargets(page: Page) {
   }, MIN);
 }
 
+/** The fields whose text is under 16px: an iPhone zooms the page when one is tapped. */
+function zoomingFields(page: Page) {
+  return page
+    .locator('input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea')
+    .evaluateAll((fields) =>
+      fields
+        .filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
+        .map((field) => field.outerHTML.slice(0, 80)),
+    );
+}
+
 test.beforeEach(async ({ page, signInAs }) => {
   await page.clock.setFixedTime(NOW);
   await signInAs("maayan");
@@ -79,7 +90,8 @@ test("the calendar, the event form and the event dialogs @mobile", async ({ page
   await page.goto("/");
   await expect(pilates).toBeVisible();
   expect(await smallTargets(page), "day view").toEqual([]);
-  await page.getByRole("button", { name: "סינון לפי קטגוריה" }).click();
+  expect(await zoomingFields(page), "the calendar's fields").toEqual([]);
+  await page.getByRole("button", { name: "קטגוריות" }).click();
   expect(await smallTargets(page), "category filters").toEqual([]);
   await calendar.getByRole("tab", { name: "חודש" }).click();
   expect(await smallTargets(page), "month view").toEqual([]);
@@ -93,6 +105,11 @@ test("the calendar, the event form and the event dialogs @mobile", async ({ page
   await form.getByLabel("חזרה", { exact: true }).selectOption("weekly");
   await form.getByLabel("סיום החזרה", { exact: true }).selectOption("count");
   expect(await smallTargets(page), "the form, with the repeat fields").toEqual([]);
+  expect(await form.locator("select, textarea, input").count()).toBeGreaterThan(8);
+  expect(await zoomingFields(page), "the form's fields").toEqual([]);
+  if (process.env.E2E_SCREENSHOTS) {
+    await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/mobile-form.png` });
+  }
   await form.getByRole("button", { name: "ביטול" }).click();
   await expect(form).toBeHidden();
 

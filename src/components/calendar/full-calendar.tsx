@@ -5,7 +5,7 @@ import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import "./calendar.css";
 
-import { Box, Button, Field, HStack, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Field, HStack, IconButton, Input, Text } from "@chakra-ui/react";
 import FullCalendar, {
   type CalendarRef,
   type DateClickInfo,
@@ -22,7 +22,7 @@ import interactionPlugin from "@fullcalendar/react/interaction";
 import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { appConfig } from "@/config/app.config";
 import { reportRequest } from "@/components/connection/connection-state";
 import { DeleteEventDialog } from "@/components/events/delete-event-dialog";
@@ -31,6 +31,7 @@ import { EventFormDialog } from "@/components/events/event-form-dialog";
 import { EditScopeDialog } from "@/components/events/repeat-scope";
 import { getEventAction } from "@/app/(app)/event-actions";
 import type { CalendarEvent, OccurrenceTarget } from "@/modules/events/events";
+import type { OpenEvent } from "@/modules/notifications/notifications";
 import type { RepeatScope } from "@/modules/events/recurrence";
 import {
   type EventFormValues,
@@ -71,9 +72,38 @@ const EVENT_DISPLAY = "block";
 const OWNER_KEYS = [...appConfig.users.map((user) => user.key), SHARED_OWNER];
 const ignoreFailure = () => {};
 
+const phoneScreen = () => window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`);
+function subscribeToPhoneScreen(onChange: () => void) {
+  const query = phoneScreen();
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const isPhoneScreen = () => phoneScreen().matches;
+
+// On a phone, three rows: moving around, where the date itself opens the date picker;
+// the views, and a new event; and the filters (styled in calendar.css).
+const TOOLBAR = {
+  start: "prev,next today",
+  center: "title",
+  end: "dayGridMonth,timeGridWeek,timeGridDay",
+};
+const PHONE_TOOLBAR = {
+  start: "prev,next title,goToDate today",
+  center: "dayGridMonth,timeGridWeek,timeGridDay newEvent",
+  end: "filters",
+};
+const toolbarSectionClass = (info: { name: string }) => `toolbar-${info.name}`;
+
 /** A filtered-out event stays loaded, with display "none". */
 function displayFor(event: CalendarEvent, filters: CalendarFilters) {
   return isVisible(event, filters) ? EVENT_DISPLAY : "none";
+}
+
+/** Takes the event to open out of the URL. */
+function forgetLinkedEvent() {
+  const search = withoutOpenEvent(window.location.search);
+  if (search === window.location.search) return;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
 }
 
 /** The window open over the calendar, if any. */
@@ -102,12 +132,8 @@ export function Calendar({
   const calendarRef = useRef<CalendarRef>(null);
   // Where to open: the URL's view and date, or the defaults. This component renders in
   // the browser only, so reading window here is safe.
-  const [initial] = useState(() =>
-    readCalendarPlace(
-      window.location.search,
-      window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`).matches,
-    ),
-  );
+  const [initial] = useState(() => readCalendarPlace(window.location.search, isPhoneScreen()));
+  const isPhone = useSyncExternalStore(subscribeToPhoneScreen, isPhoneScreen, () => false);
   const [isTimeGrid, setIsTimeGrid] = useState(initial.view !== "month");
   const [currentDate, setCurrentDate] = useState(
     initial.date ?? toLocal(new Date(), appConfig.timeZone).date,
@@ -162,39 +188,41 @@ export function Calendar({
   const pendingOpen = useRef(linkedEvent);
   // Whether the events on screen are still loading: then their load opens the event.
   const loading = useRef(false);
-  const openPending = useCallback((events: CalendarEvent[], giveUp: boolean) => {
+  const openPending = useCallback((events: CalendarEvent[]) => {
     const target = pendingOpen.current;
     if (!target) return;
     const match = events.find((event) => isOpenEvent(event, target, appConfig.timeZone));
-    if (!match && !giveUp) return;
     pendingOpen.current = null;
-    const search = withoutOpenEvent(window.location.search);
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
     // A window the user opened meanwhile (a new event, say) stays.
     if (match) setPanel((current) => current ?? { kind: "details", event: match });
+    else forgetLinkedEvent();
   }, []);
-  useEffect(
-    () =>
-      onOpenEventRequest((target) => {
-        const api = calendarRef.current?.getApi();
-        if (!api) return;
-        pendingOpen.current = target;
-        // Its date already on screen and loaded: open it now (no load follows).
-        // Otherwise the load of its dates opens it.
-        const from = toLocal(api.view.activeStart, appConfig.timeZone).date;
-        const to = toLocal(api.view.activeEnd, appConfig.timeZone).date;
-        const shown = from <= target.date && target.date < to;
-        api.gotoDate(target.date);
-        if (shown && !loading.current) {
-          openPending(
-            api.getEvents().map((event) => event.extendedProps.event as CalendarEvent),
-            true,
-          );
-        }
-      }),
-    [openPending],
-  );
   const refetchEvents = useCallback(() => calendarRef.current?.getApi().refetchEvents(), []);
+  useEffect(() => {
+    const open = (target: OpenEvent) => {
+      const api = calendarRef.current?.getApi();
+      if (!api) return;
+      pendingOpen.current = target;
+      // The load of its dates opens it. If they are on screen already they load again:
+      // the event may have been added or changed since.
+      const from = toLocal(api.view.activeStart, appConfig.timeZone).date;
+      const to = toLocal(api.view.activeEnd, appConfig.timeZone).date;
+      const shown = from <= target.date && target.date < to;
+      api.gotoDate(target.date);
+      if (shown && !loading.current) api.refetchEvents();
+    };
+    // Next.js keeps a page left for another one, and this runs again on coming back to
+    // it: the link may then have an event the calendar didn't open with.
+    const linked = readOpenEvent(window.location.search);
+    if (linked && !pendingOpen.current) open(linked);
+    return onOpenEventRequest(open);
+  }, []);
+  // The link keeps the event until its window closes: coming from another page, Next.js
+  // may mount the calendar twice, and the second one has to open it again.
+  // After the effect above, which reads the link.
+  useEffect(() => {
+    if (panel === null && !pendingOpen.current) forgetLinkedEvent();
+  }, [panel]);
   // Loads again on return and when back online, and retries a failed load (spec 4.5).
   // Open windows and typed text stay: only the events on screen are replaced.
   const refresher = useRefreshOnReturn(refetchEvents);
@@ -347,7 +375,7 @@ export function Calendar({
         refresher.loadSucceeded();
         loading.current = false;
         reportRequest(true);
-        openPending(events, true);
+        openPending(events);
       }
       return events.map((event) => {
         const color = ownerColors[event.owner] ?? appConfig.sharedColor;
@@ -390,40 +418,50 @@ export function Calendar({
     [categoryLabels],
   );
 
+  const dateInput = (
+    <Input
+      type="date"
+      size="sm"
+      value={currentDate}
+      onChange={(event) => {
+        const value = event.target.value;
+        // An iPhone keeps its date picker open after a pick, until the field loses
+        // focus. Let go of it once a day is tapped: the day of the month changes.
+        // Not while moving between months or years, which keeps the day number.
+        // Touch screens only: on a computer a date may be typed digit by digit,
+        // and each digit of the year already makes a valid date.
+        const dayPicked = isLocalDate(value) && value.slice(8) !== currentDate.slice(8);
+        goToDate(value);
+        if (dayPicked && matchMedia("(pointer: coarse)").matches) event.target.blur();
+      }}
+    />
+  );
+
+  const filterChips = (
+    <CalendarFilterChips
+      owners={[
+        ...appConfig.users.map((user) => ({ key: user.key, label: user.displayName })),
+        { key: SHARED_OWNER, label: t("common.shared") },
+      ]}
+      ownerColors={ownerColors}
+      categories={Object.entries(categoryLabels).map(([key, label]) => ({ key, label }))}
+      filters={filters}
+      onChange={setFilters}
+    />
+  );
+
   return (
-    <Box>
-      <HStack mb="3" gap="3" align="end" wrap="wrap">
-        <Button onClick={() => openNewEvent()}>{newEventLabel}</Button>
-        <Field.Root maxW="xs">
-          <Field.Label>{goToDateLabel}</Field.Label>
-          <Input
-            type="date"
-            size="sm"
-            value={currentDate}
-            onChange={(event) => {
-              const value = event.target.value;
-              // An iPhone keeps its date picker open after a pick, until the field loses
-              // focus. Let go of it once a day is tapped: the day of the month changes.
-              // Not while moving between months or years, which keeps the day number.
-              // Touch screens only: on a computer a date may be typed digit by digit,
-              // and each digit of the year already makes a valid date.
-              const dayPicked = isLocalDate(value) && value.slice(8) !== currentDate.slice(8);
-              goToDate(value);
-              if (dayPicked && matchMedia("(pointer: coarse)").matches) event.target.blur();
-            }}
-          />
-        </Field.Root>
-      </HStack>
-      <CalendarFilterChips
-        owners={[
-          ...appConfig.users.map((user) => ({ key: user.key, label: user.displayName })),
-          { key: SHARED_OWNER, label: t("common.shared") },
-        ]}
-        ownerColors={ownerColors}
-        categories={Object.entries(categoryLabels).map(([key, label]) => ({ key, label }))}
-        filters={filters}
-        onChange={setFilters}
-      />
+    <Box h={isPhone ? "full" : undefined}>
+      {!isPhone && (
+        <HStack mb="3" gap="3" align="end" wrap="wrap">
+          <Button onClick={() => openNewEvent()}>{newEventLabel}</Button>
+          <Field.Root maxW="xs">
+            <Field.Label>{goToDateLabel}</Field.Label>
+            {dateInput}
+          </Field.Root>
+        </HStack>
+      )}
+      {!isPhone && filterChips}
       {panel?.kind === "create" && (
         <EventFormDialog
           initialValues={panel.values}
@@ -477,7 +515,12 @@ export function Calendar({
       {/* FullCalendar keeps a hidden measuring element far to the left (left: -9909px).
           In a right-to-left page that overflows into a huge horizontal scroll, so the
           calendar clips it. "clip", unlike "hidden", keeps the sticky headers working. */}
-      <Box data-testid="calendar" position="relative" overflowX="clip">
+      <Box
+        data-testid="calendar"
+        position="relative"
+        overflowX="clip"
+        h={isPhone ? "full" : undefined}
+      >
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, classicThemePlugin]}
@@ -488,10 +531,28 @@ export function Calendar({
           timeZone={appConfig.timeZone}
           initialView={CALENDAR_VIEWS[initial.view]}
           initialDate={initial.date ?? undefined}
-          headerToolbar={{
-            start: "prev,next today",
-            center: "title",
-            end: "dayGridMonth,timeGridWeek,timeGridDay",
+          headerToolbar={isPhone ? PHONE_TOOLBAR : TOOLBAR}
+          toolbarSectionClass={toolbarSectionClass}
+          toolbarElements={{
+            filters: () => filterChips,
+            newEvent: () => (
+              <IconButton
+                aria-label={newEventLabel}
+                onClick={() => openNewEvent()}
+                borderRadius="full"
+              >
+                <PlusIcon />
+              </IconButton>
+            ),
+            // Next to the title; the field itself lies over both, unseen, so a tap on the
+            // date opens the phone's own date picker.
+            goToDate: () => (
+              <Field.Root className="go-to-date">
+                <ChevronDownIcon />
+                <Field.Label srOnly>{goToDateLabel}</Field.Label>
+                {dateInput}
+              </Field.Root>
+            ),
           }}
           events={fetchEvents}
           // Failures are handled in fetchEvents; this keeps FullCalendar from logging them.
@@ -502,14 +563,51 @@ export function Calendar({
           eventTimeFormat={TIME_FORMAT}
           slotHeaderFormat={TIME_FORMAT}
           dayMaxEvents
+          moreLinkClass="more-link"
           eventDisplay={EVENT_DISPLAY}
           nowIndicator
           scrollTime="08:00:00"
-          // Month view grows with its content; day and week views scroll inside a fixed height.
-          height={isTimeGrid ? "75vh" : "auto"}
+          // On a phone, what is left of the screen (page.tsx). On a computer the month view
+          // grows with its content; day and week views scroll inside a fixed height.
+          height={isPhone ? "100%" : isTimeGrid ? "75vh" : "auto"}
           datesSet={onDatesSet}
         />
       </Box>
     </Box>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      focusable="false"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+      aria-hidden
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }
