@@ -40,10 +40,10 @@ async function savedEvents() {
 
 // Claude in Chrome once needed two clicks on "יום שלם" in the live check; a real mouse
 // click on the label, first thing after the form opens, ticks it.
-test('the first click on "יום שלם" ticks it @mobile', async ({ page }) => {
+test('the first click on "יום שלם" ticks it @mobile', async ({ page, isMobile }) => {
   await page.goto("/");
   await openNewEvent(page);
-  await expect(field(page, "כותרת")).toBeFocused();
+  await expect(isMobile ? dialog(page) : field(page, "כותרת")).toBeFocused();
   const box = (await dialog(page).getByText("יום שלם", { exact: true }).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(dialog(page).getByRole("checkbox", { name: "יום שלם" })).toBeChecked();
@@ -219,6 +219,16 @@ test("the form fills a phone screen @mobile", async ({ page }) => {
   await expect
     .poll(async () => (await dialog(page).boundingBox())?.width)
     .toBeGreaterThanOrEqual(viewport.width - 1);
+  // No field is focused, so the keyboard stays closed; and all of it fits an iPhone.
+  await expect(dialog(page)).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 760 });
+  const body = dialog(page).locator(".chakra-dialog__body");
+  await expect
+    .poll(() => body.evaluate((element) => element.scrollHeight - element.clientHeight))
+    .toBeLessThanOrEqual(0);
+  if (process.env.E2E_SCREENSHOTS) {
+    await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/mobile-new-event.png` });
+  }
   await field(page, "כותרת").fill("ארוחת ערב");
   await save(page);
   await expect(dialog(page)).toBeHidden();

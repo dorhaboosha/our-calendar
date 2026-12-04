@@ -17,7 +17,7 @@ import {
   Textarea,
 } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { createEventAction, updateEventAction } from "@/app/(app)/event-actions";
 import { appConfig } from "@/config/app.config";
 import type { CalendarEvent, OccurrenceTarget } from "@/modules/events/events";
@@ -72,6 +72,7 @@ type Props = {
 /**
  * The form for a new event, or for editing one. Rendered only while open, so every
  * opening starts from fresh values. Full screen on phones, a dialog on larger screens.
+ * On phones it is tight enough for an event that doesn't repeat to fit without scrolling.
  */
 export function EventFormDialog({
   initialValues,
@@ -87,6 +88,9 @@ export function EventFormDialog({
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<EventField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // On a touch screen, a focused field opens the keyboard over half the form.
+  const [isTouch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
 
   function set<K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -154,6 +158,7 @@ export function EventFormDialog({
       // window it replaced returns focus to the calendar as it closes, just after this
       // one opens, which would close this one at once.
       onFocusOutside={(event) => event.preventDefault()}
+      initialFocusEl={isTouch ? () => contentRef.current : undefined}
       size={{ base: "full", md: "lg" }}
       placement="center"
       scrollBehavior="inside"
@@ -161,13 +166,13 @@ export function EventFormDialog({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content css={dialogFromMdUp}>
-            <Dialog.Header>
+          <Dialog.Content ref={contentRef} css={dialogFromMdUp}>
+            <Dialog.Header px={{ mdDown: "4" }} pt={{ mdDown: "4" }} pb={{ mdDown: "2" }}>
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body>
+            <Dialog.Body px={{ mdDown: "4" }} pt={{ mdDown: "1" }} pb={{ mdDown: "2" }}>
               <form id="event-form" onSubmit={submit} noValidate>
-                <Stack gap="4">
+                <Stack gap={{ base: "2", md: "4" }}>
                   {formError && (
                     <Alert.Root status="error">
                       <Alert.Indicator />
@@ -181,12 +186,12 @@ export function EventFormDialog({
                       value={values.title}
                       onChange={(e) => set("title", e.target.value)}
                       maxLength={TITLE_MAX}
-                      autoFocus
+                      autoFocus={!isTouch}
                     />
                     {error("title")}
                   </Field.Root>
 
-                  <Grid templateColumns={{ base: "1fr", sm: "1fr 1fr" }} gap="4">
+                  <Grid templateColumns="1fr 1fr" gap="4">
                     <Field.Root {...field("owner")} disabled={oneOccurrence}>
                       <Field.Label>{t("eventForm.owner")}</Field.Label>
                       <NativeSelect.Root>
@@ -228,6 +233,7 @@ export function EventFormDialog({
                   </Grid>
 
                   <Checkbox.Root
+                    my={{ mdDown: "-1" }}
                     checked={values.isAllDay}
                     onCheckedChange={(details) =>
                       setValues((current) => withAllDay(current, details.checked === true))
@@ -444,7 +450,7 @@ export function EventFormDialog({
                 </Stack>
               </form>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer px={{ mdDown: "4" }} pb={{ mdDown: "3" }}>
               <Button variant="outline" onClick={onClose} disabled={pending}>
                 {t("eventForm.cancel")}
               </Button>
