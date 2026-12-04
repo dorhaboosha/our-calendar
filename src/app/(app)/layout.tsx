@@ -35,7 +35,12 @@ async function SignedIn({ children }: { children: ReactNode }) {
   // Export retries that came due run when someone uses the app (and every 30 minutes).
   exportWhenDue();
   return (
-    <Box minH="100vh">
+    // On a phone a column, so the calendar can fill what is left of the screen (page.tsx).
+    <Box
+      minH={{ base: "100dvh", md: "100vh" }}
+      display={{ base: "flex", md: "block" }}
+      flexDirection="column"
+    >
       <AppHeader
         displayName={user.displayName}
         color={user.color}

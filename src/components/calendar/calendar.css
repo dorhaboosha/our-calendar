@@ -20,7 +20,8 @@
   outline-offset: -2px;
 }
 
-/* Phones (PHONE_MAX_WIDTH): a light toolbar in three rows: moving around, the views, and the filters. */
+/* Phones (PHONE_MAX_WIDTH): a light toolbar in three rows: moving around,
+   the views with a new event, and the filters. */
 @media (max-width: 767px) {
   [data-testid="calendar"] .toolbar-start,
   [data-testid="calendar"] .toolbar-center {
@@ -52,6 +53,13 @@
     --fc-classic-button-strong: #334155;
     --fc-classic-button-strong-border: #334155;
     --fc-classic-button-foreground: #fff;
+  }
+
+  /* Month view's "+3": higher than its one line, so it's easier to tap. A tap that misses
+     it starts a new event. */
+  [data-testid="calendar"] .more-link {
+    min-height: 24px;
+    align-items: center;
   }
 
   /* The date picker's field lies over the title, unseen. */

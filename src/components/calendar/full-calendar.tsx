@@ -81,7 +81,7 @@ function subscribeToPhoneScreen(onChange: () => void) {
 const isPhoneScreen = () => phoneScreen().matches;
 
 // On a phone, three rows: moving around, where the date itself opens the date picker;
-// the views; and the filters (styled in calendar.css).
+// the views, and a new event; and the filters (styled in calendar.css).
 const TOOLBAR = {
   start: "prev,next today",
   center: "title",
@@ -89,7 +89,7 @@ const TOOLBAR = {
 };
 const PHONE_TOOLBAR = {
   start: "prev,next title,goToDate today",
-  center: "dayGridMonth,timeGridWeek,timeGridDay",
+  center: "dayGridMonth,timeGridWeek,timeGridDay newEvent",
   end: "filters",
 };
 const toolbarSectionClass = (info: { name: string }) => `toolbar-${info.name}`;
@@ -451,22 +451,8 @@ export function Calendar({
   );
 
   return (
-    <Box>
-      {isPhone ? (
-        <IconButton
-          aria-label={newEventLabel}
-          onClick={() => openNewEvent()}
-          position="fixed"
-          bottom="calc(1.25rem + env(safe-area-inset-bottom))"
-          insetEnd="5"
-          zIndex="docked"
-          boxSize="14"
-          borderRadius="full"
-          boxShadow="lg"
-        >
-          <PlusIcon />
-        </IconButton>
-      ) : (
+    <Box h={isPhone ? "full" : undefined}>
+      {!isPhone && (
         <HStack mb="3" gap="3" align="end" wrap="wrap">
           <Button onClick={() => openNewEvent()}>{newEventLabel}</Button>
           <Field.Root maxW="xs">
@@ -529,7 +515,12 @@ export function Calendar({
       {/* FullCalendar keeps a hidden measuring element far to the left (left: -9909px).
           In a right-to-left page that overflows into a huge horizontal scroll, so the
           calendar clips it. "clip", unlike "hidden", keeps the sticky headers working. */}
-      <Box data-testid="calendar" position="relative" overflowX="clip">
+      <Box
+        data-testid="calendar"
+        position="relative"
+        overflowX="clip"
+        h={isPhone ? "full" : undefined}
+      >
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, classicThemePlugin]}
@@ -544,6 +535,15 @@ export function Calendar({
           toolbarSectionClass={toolbarSectionClass}
           toolbarElements={{
             filters: () => filterChips,
+            newEvent: () => (
+              <IconButton
+                aria-label={newEventLabel}
+                onClick={() => openNewEvent()}
+                borderRadius="full"
+              >
+                <PlusIcon />
+              </IconButton>
+            ),
             // Next to the title; the field itself lies over both, unseen, so a tap on the
             // date opens the phone's own date picker.
             goToDate: () => (
@@ -563,11 +563,13 @@ export function Calendar({
           eventTimeFormat={TIME_FORMAT}
           slotHeaderFormat={TIME_FORMAT}
           dayMaxEvents
+          moreLinkClass="more-link"
           eventDisplay={EVENT_DISPLAY}
           nowIndicator
           scrollTime="08:00:00"
-          // Month view grows with its content; day and week views scroll inside a fixed height.
-          height={isTimeGrid ? "75vh" : "auto"}
+          // On a phone, what is left of the screen (page.tsx). On a computer the month view
+          // grows with its content; day and week views scroll inside a fixed height.
+          height={isPhone ? "100%" : isTimeGrid ? "75vh" : "auto"}
           datesSet={onDatesSet}
         />
       </Box>
