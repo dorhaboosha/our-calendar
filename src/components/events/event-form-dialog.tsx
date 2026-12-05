@@ -167,7 +167,7 @@ export function EventFormDialog({
         <Dialog.Backdrop />
         <Dialog.Positioner>
           <Dialog.Content ref={contentRef} css={dialogFromMdUp}>
-            <Dialog.Header px={{ mdDown: "4" }} pt={{ mdDown: "4" }} pb={{ mdDown: "2" }}>
+            <Dialog.Header px={{ mdDown: "4" }} pt={{ mdDown: "3" }} pb={{ mdDown: "2" }}>
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body px={{ mdDown: "4" }} pt={{ mdDown: "1" }} pb={{ mdDown: "2" }}>
@@ -450,7 +450,8 @@ export function EventFormDialog({
                 </Stack>
               </form>
             </Dialog.Body>
-            <Dialog.Footer px={{ mdDown: "4" }} pb={{ mdDown: "3" }}>
+            {/* On a phone, clear of the bar at the bottom of an iPhone's screen. */}
+            <Dialog.Footer px={{ mdDown: "4" }} pb={{ mdDown: "8" }}>
               <Button variant="outline" onClick={onClose} disabled={pending}>
                 {t("eventForm.cancel")}
               </Button>

@@ -98,5 +98,8 @@ To do after merging, on the live site, in the app installed on an iPhone:
 2. The top of the screen isn't blurred while scrolling.
 3. Tapping the date opens the date picker, and picking a day closes it.
 4. Only the calendar scrolls, in the week and day views; the month fits the screen.
-5. A new event's form fits the screen, and the keyboard opens only on tapping a field.
+5. A new event's form fits the screen, its buttons clear of the bar at the bottom, and the
+   keyboard opens only on tapping a field.
 6. Tapping a notification in the bell while in settings opens its event.
+7. The date is in numbers: 5/12/2026 in day view, 29/11-5/12/2026 in week view, 12/2026 in
+   month view.
