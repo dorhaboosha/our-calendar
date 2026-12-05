@@ -19,7 +19,8 @@ our phones.
 - **Month, week and day views**, in Hebrew and right to left. A computer opens in
   month view, a phone in day view. The view and date are kept in the URL, and a date
   picker jumps to any date (outlined in the month and week views). On a phone the
-  calendar fills the screen, and tapping the date opens the date picker.
+  calendar fills the screen, the date is in numbers (5/12/2026), and tapping it opens
+  the date picker.
 - **Events** have a title, an owner (Dor, Maayan, or shared), a category, a time or
   "all day" (one day or several), and an optional location and description. Both users
   create, edit and delete any event. New events start from where you clicked.

@@ -152,7 +152,9 @@ test("the calendar fits a phone screen, in month and day views @mobile", async (
 }, testInfo) => {
   await page.goto("/?view=month");
   const calendar = page.getByTestId("calendar");
-  await expect(calendar.getByRole("heading", { name: "נובמבר 2026" })).toBeVisible();
+  // On a phone the title is in numbers.
+  const month = testInfo.project.name === "mobile" ? "11/2026" : "נובמבר 2026";
+  await expect(calendar.getByRole("heading", { name: month })).toBeVisible();
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
@@ -223,9 +225,16 @@ test.describe("navigation", () => {
   test("opens in day view on a phone @mobile", async ({ page }) => {
     test.skip(test.info().project.name !== "mobile", "phone only");
     await page.goto("/");
-    await expect(title(page)).toHaveText("5 בנובמבר 2026");
+    await expect(title(page)).toHaveText("5/11/2026");
     await expect(event(page, "רופא שיניים")).toBeVisible();
     await expect(page).toHaveURL(/\?view=day$/);
+
+    // The week and month titles are in numbers too, the first day on the left.
+    await page.getByTestId("calendar").getByRole("tab", { name: "שבוע" }).click();
+    await expect(title(page)).toHaveText("1/11-7/11/2026");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/mobile-week.png` });
+    await page.getByTestId("calendar").getByRole("tab", { name: "חודש" }).click();
+    await expect(title(page)).toHaveText("11/2026");
   });
 
   test("keeps the view and date in the URL, so a refresh stays in place", async ({ page }) => {
@@ -281,11 +290,12 @@ test.describe("navigation", () => {
     await picker.focus();
     // Moving to another month keeps the day number: the picker stays open meanwhile.
     await picker.fill("2027-03-05");
-    await expect(title(page)).toHaveText("5 במרץ 2027");
+    const isPhone = test.info().project.name === "mobile";
+    await expect(title(page)).toHaveText(isPhone ? "5/3/2027" : "5 במרץ 2027");
     await expect(picker).toBeFocused();
     // Tapping a day changes it.
     await picker.fill("2027-03-26");
-    await expect(title(page)).toHaveText("26 במרץ 2027");
+    await expect(title(page)).toHaveText(isPhone ? "26/3/2027" : "26 במרץ 2027");
     if (test.info().project.name === "mobile") {
       // Leaving the field is what closes the iPhone's picker.
       await expect(picker).not.toBeFocused();

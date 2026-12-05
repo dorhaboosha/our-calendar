@@ -45,6 +45,7 @@ import { textColorFor } from "@/modules/users/colors";
 import { CalendarFilterChips } from "./calendar-filters";
 import { type CalendarFilters, isVisible, readFilters, writeFilters } from "./filters";
 import { fullCalendarLocale } from "./locales";
+import { numericDayTitle, numericMonthTitle, numericWeekTitle } from "./numeric-title";
 import { isOpenEvent, onOpenEventRequest, readOpenEvent, withoutOpenEvent } from "./open-event";
 import { useRefreshOnReturn } from "./refresh";
 import {
@@ -93,6 +94,12 @@ const PHONE_TOOLBAR = {
   end: "filters",
 };
 const toolbarSectionClass = (info: { name: string }) => `toolbar-${info.name}`;
+// On a phone the title is in numbers, short enough for one line: "5/12/2026".
+const PHONE_VIEWS = {
+  [CALENDAR_VIEWS.month]: { titleFormat: numericMonthTitle },
+  [CALENDAR_VIEWS.week]: { titleFormat: numericWeekTitle },
+  [CALENDAR_VIEWS.day]: { titleFormat: numericDayTitle },
+};
 
 /** A filtered-out event stays loaded, with display "none". */
 function displayFor(event: CalendarEvent, filters: CalendarFilters) {
@@ -532,6 +539,7 @@ export function Calendar({
           initialView={CALENDAR_VIEWS[initial.view]}
           initialDate={initial.date ?? undefined}
           headerToolbar={isPhone ? PHONE_TOOLBAR : TOOLBAR}
+          views={isPhone ? PHONE_VIEWS : undefined}
           toolbarSectionClass={toolbarSectionClass}
           toolbarElements={{
             filters: () => filterChips,
