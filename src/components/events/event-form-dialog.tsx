@@ -444,8 +444,9 @@ export function EventFormDialog({
                       onChange={(e) => set("description", e.target.value)}
                       maxLength={DESCRIPTION_MAX}
                       rows={3}
-                      // On a phone, two lines, to leave room under the buttons.
-                      h={{ mdDown: "14" }}
+                      // On a phone, two lines (with the padding and borders), to leave room
+                      // under the buttons.
+                      h={{ mdDown: "calc(2lh + 1rem + 2px)" }}
                     />
                     {error("description")}
                   </Field.Root>
