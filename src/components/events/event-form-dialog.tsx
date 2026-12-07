@@ -444,14 +444,17 @@ export function EventFormDialog({
                       onChange={(e) => set("description", e.target.value)}
                       maxLength={DESCRIPTION_MAX}
                       rows={3}
+                      // On a phone, two lines, to leave room under the buttons.
+                      h={{ mdDown: "14" }}
                     />
                     {error("description")}
                   </Field.Root>
                 </Stack>
               </form>
             </Dialog.Body>
-            {/* On a phone, clear of the bar at the bottom of an iPhone's screen. */}
-            <Dialog.Footer px={{ mdDown: "4" }} pb={{ mdDown: "8" }}>
+            {/* On a phone, clear of the bar and the rounded corners at the bottom of an
+                iPhone's screen. */}
+            <Dialog.Footer px={{ mdDown: "4" }} pb={{ mdDown: "12" }}>
               <Button variant="outline" onClick={onClose} disabled={pending}>
                 {t("eventForm.cancel")}
               </Button>
