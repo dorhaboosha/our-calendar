@@ -279,7 +279,8 @@ is then suspended for a week and deleted.
   Production only, runs `prisma migrate deploy`. A broken build never touches the
   database; a failed migration fails the deployment, and the previous one keeps serving.
 - A function may run up to 300 seconds on Hobby, `after()` included (with Fluid compute,
-  the default): enough for the export's 2-minute run.
+  the default): enough for the export, which takes no new batch of jobs after 2 minutes
+  (see [`docs/operations.md`](docs/operations.md)).
 
 One-time setup:
 
