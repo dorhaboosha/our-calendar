@@ -229,6 +229,12 @@ test("the form fills a phone screen @mobile", async ({ page }) => {
   if (process.env.E2E_SCREENSHOTS) {
     await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/mobile-new-event.png` });
   }
+  // The description is two lines high: two lines show whole.
+  const description = dialog(page).locator("textarea");
+  await description.fill("שורה ראשונה\nשורה שנייה");
+  expect(await description.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(
+    0,
+  );
   await field(page, "כותרת").fill("ארוחת ערב");
   await save(page);
   await expect(dialog(page)).toBeHidden();
