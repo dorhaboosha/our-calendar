@@ -27,6 +27,24 @@ Render calls the health check (`/api/health`) **every few seconds** while the se
 awake. It therefore doesn't touch the database: a query each time would keep Neon's
 compute awake as long as Render is (see below).
 
+### Vercel: the web service after the move (Hobby)
+
+The app is moving from Render to Vercel (December 2026). Read from the official pages on
+**2026-12-07**: [Hobby plan](https://vercel.com/docs/plans/hobby),
+[function duration](https://vercel.com/docs/functions/configuring-functions/duration),
+[cron jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing).
+
+| Limit                                                                                                           | Our use                                                                                    |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **1,000,000 function invocations, 4 hours of active CPU, 360 GB-hours of memory, 100 GB transfer a month**      | Two people's page views and the scheduled export run: a small fraction.                    |
+| **A function runs up to 300 seconds** (Fluid compute, the default), and `after()` work counts toward it         | The export's run stops itself after 2 minutes (`RUN_BUDGET_MS`).                           |
+| **Cron jobs at most once a day**, within the hour                                                               | Not used: the export run stays on GitHub Actions.                                          |
+| **Runtime logs are kept for 1 hour**                                                                            | Look at a problem soon after it happens, or reproduce it.                                  |
+| Over a limit, the feature stops until 30 days have passed                                                       | Far from every limit.                                                                      |
+
+Unlike Render, nothing sleeps: the first visit isn't slow, and nothing calls a health
+check every few seconds, so Neon's compute sleeps whenever the app is idle.
+
 ### Neon: the database (Free plan)
 
 Sources: [Neon plans](https://neon.com/docs/introduction/plans),

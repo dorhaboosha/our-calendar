@@ -264,6 +264,45 @@ Before the first deploy:
 On the free plan the service sleeps after 15 minutes without traffic, so the first visit
 after that takes up to a minute. Moving to a paid plan needs no code changes.
 
+### Moving to Vercel
+
+The app is moving to [Vercel](https://vercel.com) (Hobby), like OurBasket and OurFinance,
+with the same Neon database. Render keeps serving until the new address is checked, and
+is then suspended for a week and deleted.
+
+- [`vercel.json`](vercel.json): functions in `fra1` (Frankfurt, next to Neon), the build
+  command `npm run vercel-build`, and no Preview deployments: `ignoreCommand` skips every
+  build that isn't Production (a Preview would need a copy of the database, with the
+  private events, and Google sign-in doesn't work at its changing URL; CI already runs
+  every test on each Pull Request).
+- [`scripts/vercel-build.mjs`](scripts/vercel-build.mjs) builds the app and then, in
+  Production only, runs `prisma migrate deploy`. A broken build never touches the
+  database; a failed migration fails the deployment, and the previous one keeps serving.
+- A function may run up to 300 seconds on Hobby, `after()` included (with Fluid compute,
+  the default): enough for the export's 2-minute run.
+
+One-time setup:
+
+1. **Vercel:** import the GitHub repository (framework Next.js, Node.js 24). Set the
+   Production variables from [`.env.example`](.env.example), copying them from Render:
+   the Neon strings, a new `BETTER_AUTH_SECRET`, the two `USER_EMAIL_*`, the production
+   Google client, `CRON_SECRET`, and **the same** `TOKEN_ENCRYPTION_KEY` (a new one would
+   disconnect both Google exports) and VAPID key pair (a new one would stop every phone's
+   notifications). After the first deploy, `BETTER_AUTH_URL` is the app's address and
+   `GOOGLE_OAUTH_REDIRECT_URI` is `<address>/api/integrations/google/callback`; redeploy
+   once they're set.
+2. **Google Cloud,** on the "Our Calendar (production)" client: add the JavaScript origin
+   `<address>` and the redirect URIs `<address>/api/auth/callback/google` and
+   `<address>/api/integrations/google/callback`, next to Render's. On the consent screen,
+   add the domain to the authorized domains.
+3. **The scheduled export run:** `APP_URL` in
+   [`export-jobs.yml`](.github/workflows/export-jobs.yml) becomes the new address.
+4. Vercel > Settings > Build and Deployment > Deployment Checks: add the GitHub check
+   "Lint, types, tests and build", so a new version gets the Production address only
+   after CI passed on `main` (Render's `checksPass`).
+5. On each phone: turn notifications off in the old app before deleting it, install the
+   app from the new address, sign in, and turn notifications on again.
+
 ### Google export jobs
 
 Exports to Google run in the web server, with no separate worker: right after each
