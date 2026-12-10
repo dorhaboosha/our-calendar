@@ -1,5 +1,5 @@
-// When the export jobs run. There is no worker process (Render's free plan sleeps), so
-// jobs run in the web server itself:
+// When the export jobs run. There is no worker process (Vercel runs functions only), so
+// jobs run in the app's own requests:
 // - right after a change, once the response is sent (exportSoon, with Next's after());
 // - when someone opens a page, for retries that came due (exportWhenDue);
 // - every 30 minutes from GitHub Actions, through POST /api/jobs/run, so retries happen
