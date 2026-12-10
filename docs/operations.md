@@ -1,36 +1,19 @@
 # Operations: free-tier limits, backups and monitoring
 
-OurCalendar runs on free plans only: Render (the web service), Neon (Postgres), GitHub
+OurCalendar runs on free plans only: Vercel (the web app), Neon (Postgres), GitHub
 Actions (CI and the scheduled export run) and the Google Calendar API. This page lists
 their limits, how far we are from them, what happens if one is reached, and how to back
 up the database and notice problems (spec 9).
 
-The figures were read from the official pages on **2026-11-27**. Free plans change; the
-links are where to check again.
+The figures were read from the official pages on **2026-11-27** (Vercel's on
+**2026-12-07**). Free plans change; the links are where to check again. The app ran on
+Render until December 2026; the measured use below is from that time.
 
 ## Limits and our use
 
-### Render: the web service (Hobby workspace, free instance)
+### Vercel: the web app (Hobby)
 
-Sources: [Render free instances](https://render.com/docs/free),
-[Render pricing](https://render.com/pricing),
-[health checks](https://render.com/docs/health-checks).
-
-| Limit                                                                    | Our use                                                                                                                                                                                                                                                                                                                                                                 | If reached                                                                                                                                      |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **750 free instance hours a month, per workspace** (shared by every free service in it; a sleeping service uses none) | The service sleeps after 15 minutes without traffic. The export run every 30 minutes wakes it, so it is up about 16 of every 30 minutes: about 13 hours a day, **about 400 hours a month**, plus the time we use it. Fine as long as no other free web service in the same workspace is awake much. | Render suspends **all** free web services of the workspace until the start of the next month. |
-| **5 GB outbound bandwidth a month** (Hobby workspace)                    | The app's static files are about 2 MB and cached by the browser; event data is a few KB a request. Far below.                                                                                                                                                                                                                                                         | Without a payment method, free services are suspended for the rest of the month.                                                             |
-| **500 build pipeline minutes a month**                                   | One build per merge to `main` (`npm ci`, `next build`, migrations), a few minutes each.                                                                                                                                                                                                                                                                                 | New builds are disabled for the rest of the month; the running service keeps running.                                                         |
-| Sleeps after 15 minutes idle; waking takes about a minute; Render may restart it at any time; no disk | Nothing is kept on the server's disk.                                                                                                                                                                                                                                                                                                                                  | The first visit after a sleep is slow.                                                                                                          |
-
-Render calls the health check (`/api/health`) **every few seconds** while the service is
-awake. It therefore doesn't touch the database: a query each time would keep Neon's
-compute awake as long as Render is (see below).
-
-### Vercel: the web service after the move (Hobby)
-
-The app is moving from Render to Vercel (December 2026). Read from the official pages on
-**2026-12-07**: [Hobby plan](https://vercel.com/docs/plans/hobby),
+Sources: [Hobby plan](https://vercel.com/docs/plans/hobby),
 [function duration](https://vercel.com/docs/functions/configuring-functions/duration),
 [cron jobs](https://vercel.com/docs/cron-jobs/usage-and-pricing).
 
@@ -42,8 +25,9 @@ The app is moving from Render to Vercel (December 2026). Read from the official 
 | **Runtime logs are kept for 1 hour**                                                                            | Look at a problem soon after it happens, or reproduce it.                                  |
 | Over a limit, the feature stops until 30 days have passed                                                       | Far from every limit.                                                                      |
 
-Unlike Render, nothing sleeps: the first visit isn't slow, and nothing calls a health
-check every few seconds, so Neon's compute sleeps whenever the app is idle.
+Nothing sleeps, so the first visit isn't slow. Nothing calls the health check
+(`/api/health`) on its own; it doesn't query the database anyway, so an uptime monitor
+calling it often wouldn't keep Neon's compute awake.
 
 ### Neon: the database (Free plan)
 
@@ -54,7 +38,7 @@ Sources: [Neon plans](https://neon.com/docs/introduction/plans),
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | **100 CU-hours of compute a month, per project**; compute scales to zero after 5 minutes idle (can't be turned off) | Compute wakes only for real requests and for each export run (48 a day, about 5 minutes each: about 4 hours a day). At the smallest size (0.25 CU) that is **about 30 CU-hours a month**, plus the time we use the app. | Compute is suspended until the next month (or an upgrade): the app can't reach its database. Data isn't lost. |
 | **1 GB storage per project**                                          | A few MB: two users, events and their exports.                                                                                                                                                                                                  | Inserts, updates and deletes fail.                                                                           |
-| **5 GB public network transfer a month, per project**                 | Small queries from Render; far below.                                                                                                                                                                                                           | Compute is suspended until the next month.                                                                  |
+| **5 GB public network transfer a month, per project**                 | Small queries from Vercel; far below.                                                                                                                                                                                                           | Compute is suspended until the next month.                                                                  |
 | **6 hours of history** (instant restore), 1 manual snapshot, 1 day of monitoring history | See [Backups](#backups-and-restore).                                                                                                                                                                                                            |                                                                                                              |
 
 ### GitHub Actions: CI and the scheduled export run
@@ -99,15 +83,15 @@ Library: [web-push](https://github.com/web-push-libs/web-push).
   limit a push service sets.
 - Every push shows a notification: browsers stop delivering to a site whose pushes show
   nothing.
-- Each send happens in the web server right after the change; it adds a few requests
-  to that one wake-up, nothing to Render's hours or Neon's compute.
+- Each send happens right after the change, in the same request's `after()`: a few
+  more requests, nothing that counts toward Vercel's or Neon's limits.
 
 ## Checking actual use
 
 All read-only:
 
-- **Render:** Workspace > Billing (or Usage): free instance hours used this month,
-  outbound bandwidth, pipeline minutes; and the list of services in the workspace.
+- **Vercel:** the team's Usage page: function invocations, active CPU, memory
+  (GB-hours) and data transfer this month.
 - **Neon:** the project's Billing / Usage page: compute (CU-hours), storage, network
   transfer. Settings > Compute: the compute size range.
 - **GitHub:** Actions > Export jobs: recent runs, and whether the workflow is enabled.
@@ -117,7 +101,8 @@ Measured use is recorded below and in the spec's decision log when checked.
 
 ### Measured use
 
-**2026-11-28** (the month so far; the export to Google has run since 2026-11-25):
+**2026-11-28**, on Render (the month so far; the export to Google has run since
+2026-11-25):
 
 | Service        | Used                                                                          | Limit                        |
 | -------------- | ----------------------------------------------------------------------------- | ---------------------------- |
@@ -174,11 +159,12 @@ Measured use is recorded below and in the spec's decision log when checked.
   3. Check it: the tables and their row counts (`user`, `event`, `event_exception`,
      `google_export_target`), and the latest events.
   4. Switch production to it. First stop everything that writes to the old database:
-     disable Actions > Export jobs, and suspend the service in Render. Then, in Render >
-     the service > Environment, point `DATABASE_URL` (pooled) and `DIRECT_URL` (direct)
-     at the new database, and resume the service; its build runs the migrations, which
-     are already applied. Check the app, then enable Export jobs again. Keep the old
-     database until you are sure.
+     disable Actions > Export jobs, and agree that nobody changes events meanwhile (a
+     Vercel app can't be paused on Hobby). Then, in Vercel > Settings > Environment
+     Variables, point `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) at the new
+     database, and redeploy; its build runs the migrations, which are already applied.
+     Check the app, then enable Export jobs again. Keep the old database until you are
+     sure.
 
   Tested on 2026-11-28 with the local database: a backup restored into an empty
   database with the same row counts, and restoring it again into the now full database
@@ -194,8 +180,8 @@ Measured use is recorded below and in the spec's decision log when checked.
   workflow runs (Settings > Notifications > Actions).
 - **The app:** the settings page shows each user's export state, and the header links
   to it when the export needs the user. Failed exports are retried on their own.
-- **Render:** deploys, events and logs in the dashboard (logs kept 7 days on Hobby).
-  Render restarts the service if the health check fails for a minute.
+- **Vercel:** deployments and runtime logs in the dashboard. Hobby keeps runtime logs
+  for **one hour** only, so look soon after a problem, or reproduce it.
 - **Neon:** the Monitoring page (1 day of history) and the usage page above.
 - **Notifications on the phone:** a send that failed is logged as `Push failed:` with the
   push service's status (never the device's address). A device the service says is

@@ -419,7 +419,7 @@ describe("the callback route", () => {
   it("saves the connection and returns to settings", async () => {
     exchangeCode.mockResolvedValue(access());
     const response = await back("code=the-code&state=the-state");
-    // A path, not a URL: behind Render's proxy the request's URL has the server's
+    // A path, not a URL: behind a host's proxy the request's URL can have the server's
     // internal address, where the browser can't go.
     expect(response.headers.get("location")).toBe("/settings?google=connected#google-export");
     expect(result(response)).toBe("connected");

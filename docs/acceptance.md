@@ -7,8 +7,9 @@ Phase 5; 23-27 (notifications) were added in Phase 6.
 - **Unit:** `src/**/*.test.ts`. **Integration:** `tests/integration` (a real Postgres,
   and a fake Google, [`fake-google.ts`](../tests/integration/fake-google.ts)).
   **E2E:** `tests/e2e` (Playwright, the production build, desktop and phone).
-- **Live** checks are done on https://our-calendar-ay05.onrender.com with the real
-  Google accounts after each phase is deployed. The Phase 5 and Phase 6 live checks are
+- **Live** checks are done on https://our-calendar-iota.vercel.app (until December 2026
+  on Render, https://our-calendar-ay05.onrender.com) with the real Google accounts after
+  each phase is deployed. The Phase 5 and Phase 6 live checks are
   below.
 
 | #   | Criterion                                                         | Automated tests                                                                                                                                                                                                                                                                                                                                                                     | Live                                                                  |

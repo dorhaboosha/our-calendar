@@ -48,7 +48,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // A production build: what Render runs, without dev-only overlays.
+    // A production build: what Vercel runs, without dev-only overlays.
     command: `npm run build && npx next start -p ${PORT}`,
     url: `${E2E_BASE_URL}/login`,
     env: E2E_ENV,
