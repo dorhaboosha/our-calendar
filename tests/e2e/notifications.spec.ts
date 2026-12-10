@@ -3,7 +3,9 @@ import { db, expect, insertEvent, insertNotification, test } from "./fixtures";
 
 // The bell (spec 4.6): the other user's changes, unread first counted, the list marked
 // read when opened, and a notification opening its event in the calendar. The events
-// are in December 2026, after today, so "next occurrence" is the one inserted.
+// are in December 2026, after the browser's fixed today (Thursday 5 November 2026, as in
+// the other files): with the real clock, the calendar leaves today's date out of the URL.
+const NOW = new Date("2026-11-05T09:20:00+02:00");
 
 const YOGA = {
   title: "יוגה",
@@ -46,7 +48,8 @@ async function readAtOf(eventId: string) {
   return rows.map((row) => row.readAt);
 }
 
-test.beforeEach(async ({ signInAs }) => {
+test.beforeEach(async ({ page, signInAs }) => {
+  await page.clock.setFixedTime(NOW);
   await signInAs("maayan");
   await signInAs("dor");
 });
