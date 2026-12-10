@@ -270,7 +270,8 @@ The app is moving to [Vercel](https://vercel.com) (Hobby), like OurBasket and Ou
 with the same Neon database, at <https://our-calendar-iota.vercel.app>. Render keeps
 serving until the new address is checked, and is then suspended for a week and deleted.
 Both can run side by side: export jobs are claimed with `SKIP LOCKED` and each push is
-claimed once, so nothing is sent twice.
+claimed once, so the two servers never take the same job or push at once (a job whose
+lock is stale is taken again, as with one server).
 
 - [`vercel.json`](vercel.json): functions in `fra1` (Frankfurt, next to Neon), the build
   command `npm run vercel-build`, and no Preview deployments: `ignoreCommand` skips every
