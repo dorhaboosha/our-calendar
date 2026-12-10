@@ -252,9 +252,9 @@ moved from Render in December 2026 (see the spec's decision log).
   work with the version still serving.
 - A function may run up to 300 seconds on Hobby, `after()` included (with Fluid compute,
   the default): enough for the export, which takes no new batch of jobs after 2 minutes.
-- Nothing sleeps, so the first visit isn't slow. `GET /api/health` answers
-  `{"status":"ok"}` without querying the database, so a monitor calling it doesn't keep
-  Neon awake.
+- No server sleeps as on Render (a cold function, or Neon's compute waking, adds only a
+  short delay). `GET /api/health` answers `{"status":"ok"}` without querying the
+  database, so a monitor calling it doesn't keep Neon awake.
 - Free-tier limits, how far we are from them, backups (`npm run db:backup`) and
   monitoring: [`docs/operations.md`](docs/operations.md).
 
@@ -272,7 +272,8 @@ Setting it up from scratch:
 3. **Google Cloud:** an OAuth client for production with the JavaScript origin
    `<address>` and the redirect URIs `<address>/api/auth/callback/google` and
    `<address>/api/integrations/google/callback`; on the consent screen, the domain in
-   the authorized domains.
+   the authorized domains. Its client id and secret are `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` in Vercel; redeploy once they're set.
 4. **GitHub:** the same `CRON_SECRET` as a repository secret, and the address as
    `APP_URL` in [`export-jobs.yml`](.github/workflows/export-jobs.yml) (see below).
 5. For notifications on the phone, set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (see

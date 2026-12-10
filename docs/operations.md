@@ -25,9 +25,10 @@ Sources: [Hobby plan](https://vercel.com/docs/plans/hobby),
 | **Runtime logs are kept for 1 hour**                                                                            | Look at a problem soon after it happens, or reproduce it.                                  |
 | Over a limit, the feature stops until 30 days have passed                                                       | Far from every limit.                                                                      |
 
-Nothing sleeps, so the first visit isn't slow. Nothing calls the health check
-(`/api/health`) on its own; it doesn't query the database anyway, so an uptime monitor
-calling it often wouldn't keep Neon's compute awake.
+There is no server to wake as on Render (about a minute); a function's cold start, or
+Neon's compute starting again after 5 idle minutes, adds only a short delay. Nothing
+calls the health check (`/api/health`) on its own; it doesn't query the database anyway,
+so an uptime monitor calling it often wouldn't keep Neon's compute awake.
 
 ### Neon: the database (Free plan)
 
@@ -84,7 +85,9 @@ Library: [web-push](https://github.com/web-push-libs/web-push).
 - Every push shows a notification: browsers stop delivering to a site whose pushes show
   nothing.
 - Each send happens right after the change, in the same request's `after()`: a few
-  more requests, nothing that counts toward Vercel's or Neon's limits.
+  more database queries and writes (`sendPendingPushes` claims and marks the
+  notifications) and one HTTPS request per device, which add a little function time and
+  Neon compute. At a few a day, a tiny part of the free limits.
 
 ## Checking actual use
 
@@ -159,12 +162,15 @@ Measured use is recorded below and in the spec's decision log when checked.
   3. Check it: the tables and their row counts (`user`, `event`, `event_exception`,
      `google_export_target`), and the latest events.
   4. Switch production to it. First stop everything that writes to the old database:
-     disable Actions > Export jobs, and agree that nobody changes events meanwhile (a
-     Vercel app can't be paused on Hobby). Then, in Vercel > Settings > Environment
-     Variables, point `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) at the new
-     database, and redeploy; its build runs the migrations, which are already applied.
-     Check the app, then enable Export jobs again. Keep the old database until you are
-     sure.
+     disable Actions > Export jobs, and agree that nobody uses the app meanwhile, not
+     even to sign in: sign-ins, saves and the exports they start all write to the
+     database (a Vercel app can't be paused on Hobby). Then, in Vercel > Settings >
+     Environment Variables, point `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) at
+     the new database, and redeploy; its build runs the migrations, which are already
+     applied. Anything written before the new deployment is live is only in the old
+     database: compare the latest events (`updatedAt`) in both and redo the missing ones
+     in the app; a lost session only means signing in again. Check the app, then enable
+     Export jobs again. Keep the old database until you are sure.
 
   Tested on 2026-11-28 with the local database: a backup restored into an empty
   database with the same row counts, and restoring it again into the now full database
