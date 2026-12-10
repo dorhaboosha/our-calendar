@@ -1,8 +1,8 @@
 # Runs the Google export jobs that are due, every 30 minutes, so failed exports are
 # retried even when nobody uses the app. Exports normally run right after each change;
-# this only catches up. It also wakes the Render service (free plan) if it is asleep.
+# this only catches up.
 #
-# Needs the repository secret CRON_SECRET, the same value as on Render.
+# Needs the repository secret CRON_SECRET, the same value as on Vercel.
 # GitHub turns scheduled workflows off after 60 days without activity in the repository;
 # it can be turned on again under Actions > Export jobs.
 name: Export jobs
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      APP_URL: https://our-calendar-ay05.onrender.com
+      APP_URL: https://our-calendar-iota.vercel.app
     steps:
       - name: Run due export jobs
         env:
@@ -37,7 +37,7 @@ jobs:
             echo "::error::The CRON_SECRET repository secret is not set."
             exit 1
           fi
-          # A sleeping service takes up to about a minute to start: retry, with time.
+          # The run stops taking new jobs after 2 minutes; retry if it fails to answer.
           curl --fail-with-body --silent --show-error \
             --max-time 180 --retry 3 --retry-delay 30 --retry-all-errors \
             -X POST -H "Authorization: Bearer $CRON_SECRET" \
