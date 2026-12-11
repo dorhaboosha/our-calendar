@@ -3,6 +3,7 @@
 // touches the database; a failed migration fails the deployment, and the previous one
 // keeps serving. Migrations must therefore work with the code already running.
 import { execSync } from "node:child_process";
+import { vercelProduction } from "./vercel-env.mjs";
 
 function run(command) {
   console.log(`\n> ${command}`);
@@ -11,10 +12,9 @@ function run(command) {
 
 run("next build");
 
-if (process.env.VERCEL_ENV === "production") {
+const { production, reason } = vercelProduction();
+if (production) {
   run("prisma migrate deploy");
 } else {
-  console.log(
-    `\nNo migrations: VERCEL_ENV is "${process.env.VERCEL_ENV ?? ""}", not "production".`,
-  );
+  console.log(`\nNo migrations: ${reason}, not Production.`);
 }

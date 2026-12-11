@@ -239,10 +239,12 @@ The app runs on [Vercel](https://vercel.com) (Hobby), with the database on Neon.
 moved from Render in December 2026 (see the spec's decision log).
 
 - [`vercel.json`](vercel.json): functions in `fra1` (Frankfurt, next to Neon), the build
-  command `npm run vercel-build`, and no Preview deployments: `ignoreCommand` skips every
-  build that isn't Production (a Preview would need a copy of the database, with the
-  private events, and Google sign-in doesn't work at its changing URL; CI already runs
-  every test on each Pull Request).
+  command `npm run vercel-build`, and no Preview deployments:
+  [`scripts/vercel-ignore.mjs`](scripts/vercel-ignore.mjs) skips every build that isn't
+  Production or `main` (a Preview would need a copy of the database, with the private
+  events, and Google sign-in doesn't work at its changing URL; CI already runs every
+  test on each Pull Request). Each skip shows in GitHub as "Canceled by Ignored Build
+  Step", with the reason in its log.
 - [`scripts/vercel-build.mjs`](scripts/vercel-build.mjs) builds the app and then, in
   Production only, runs `prisma migrate deploy`. A broken build never touches the
   database; a failed migration fails the deployment, and the previous one keeps serving.
