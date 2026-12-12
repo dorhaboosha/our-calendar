@@ -10,7 +10,7 @@ their tests are listed as each step of Phase 7 adds them.
   **E2E:** `tests/e2e` (Playwright, the production build, desktop and phone).
 - **Live** checks are done on https://our-calendar-iota.vercel.app (until December 2026
   on Render, https://our-calendar-ay05.onrender.com) with the real Google accounts after
-  each phase is deployed. The Phase 5 and Phase 6 live checks are
+  each phase is deployed. The Phase 5, 6 and 7 live checks are
   below.
 
 | #   | Criterion                                                         | Automated tests                                                                                                                                                                                                                                                                                                                                                                     | Live                                                                  |
@@ -97,6 +97,26 @@ app installed on the home screen) and on a computer. Every step passed.
    notice and saving still failed.
 5. **Turning off** on one phone: no more notifications there, while the bell still had
    them.
+
+## Phase 7 live check
+
+To do after merging, once the QStash keys are in Vercel, on both iPhones (in the
+installed app, with notifications on) and on a computer.
+
+1. **On time, with the app closed:** an event starting in about 30 minutes, with "15
+   דקות לפני". Close the app. The reminder arrives at that minute, reads "תזכורת", the
+   title and the time, and a tap opens the event. The bell has it too.
+2. **Only one's own:** the other user doesn't get it, and that user's details of the
+   event show no reminder of yours.
+3. **Late:** a reminder set after its time passed (an event in 30 minutes, "שעה לפני")
+   arrives at once.
+4. **Changed in the details:** add and remove a reminder in an event's details; it is
+   still there after closing and opening the app. An event moved later gets its
+   reminder at the new time.
+5. **Behind the scenes:** Upstash console > QStash > Logs shows the wake, answered 200;
+   Vercel > the project > Settings > Cron Jobs lists `/api/reminders/run`.
+6. **All day (optional, takes a day):** an all-day event tomorrow with "ביום האירוע,
+   09:00" arrives at 09:00.
 
 ## Phone design live check
 
