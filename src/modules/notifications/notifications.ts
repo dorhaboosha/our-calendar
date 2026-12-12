@@ -192,8 +192,8 @@ export type NotificationItem = {
   kind: NotificationKind;
   scope: "this" | "following" | null;
   originalStart: string | null;
-  /** The user key of who made the change. */
-  actor: string;
+  /** The user key of who made the change; null for a reminder. */
+  actor: string | null;
   details: NotificationDetails;
   unread: boolean;
   /** When it last happened (ISO). */
@@ -257,10 +257,10 @@ export async function listNotifications(
   return {
     unread,
     // A user deleted meanwhile takes their notifications along; skip any read before.
-    // Reminders (no actor) aren't listed yet.
+    // A reminder has no actor.
     notifications: rows.flatMap((row) => {
-      const actor = row.actorUserId && userKeys.get(row.actorUserId);
-      if (!actor) return [];
+      const actor = row.actorUserId === null ? null : userKeys.get(row.actorUserId);
+      if (actor === undefined) return [];
       const details = row.details as NotificationDetails;
       return {
         id: row.id,

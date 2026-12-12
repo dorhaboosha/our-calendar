@@ -28,6 +28,9 @@ export type ReminderOccurrence = {
   timezone: string;
 };
 
+/** What a reminder's time depends on: an occurrence's start, or a notification's details. */
+type OccurrenceTime = Pick<ReminderOccurrence, "isAllDay" | "start" | "timezone">;
+
 export type UserReminder = {
   id: string;
   userId: string;
@@ -35,9 +38,10 @@ export type UserReminder = {
   minutesBefore: number;
 };
 
-export type DueReminder = {
+/** A reminder to send, with its occurrence (as given, with anything else it carries). */
+export type DueReminder<O extends ReminderOccurrence = ReminderOccurrence> = {
   reminder: UserReminder;
-  occurrence: ReminderOccurrence;
+  occurrence: O;
   sendAt: Date;
 };
 
@@ -49,7 +53,7 @@ export function isMinutesBefore(value: unknown): value is number {
 }
 
 /** What the occurrence's reminders count back from: its start, or 09:00 on its first day. */
-export function referenceTime(occurrence: ReminderOccurrence): Date {
+export function referenceTime(occurrence: OccurrenceTime): Date {
   return occurrence.isAllDay
     ? toInstant(occurrence.start as LocalDate, ALL_DAY_TIME, occurrence.timezone)
     : new Date(occurrence.start);
@@ -60,7 +64,7 @@ export function referenceTime(occurrence: ReminderOccurrence): Date {
  * same clock time ("a day before" 10:00 is 10:00 the day before, even across a clock
  * change); the rest of the minutes are counted back from there.
  */
-export function sendTime(occurrence: ReminderOccurrence, minutesBefore: number): Date {
+export function sendTime(occurrence: OccurrenceTime, minutesBefore: number): Date {
   const reference = referenceTime(occurrence);
   const days = Math.floor(minutesBefore / DAY_MINUTES);
   const rest = minutesBefore % DAY_MINUTES;
@@ -79,7 +83,10 @@ export function reminderKey(reminderId: string, occurrence: ReminderOccurrence):
 }
 
 /** Each user's reminders, matched with the occurrences of their events. */
-function* pairs(reminders: UserReminder[], occurrences: ReminderOccurrence[]) {
+function* pairs<O extends ReminderOccurrence>(
+  reminders: UserReminder[],
+  occurrences: O[],
+): Generator<DueReminder<O>> {
   const byEvent = Map.groupBy(occurrences, (occurrence) => occurrence.eventId);
   for (const reminder of reminders) {
     for (const occurrence of byEvent.get(reminder.eventId) ?? []) {
@@ -93,12 +100,12 @@ function* pairs(reminders: UserReminder[], occurrences: ReminderOccurrence[]) {
  * time has come, only the latest, and only until LATE_MINUTES after the occurrence
  * started. One already sent is left out by its reminderKey, when it is saved.
  */
-export function dueReminders(
+export function dueReminders<O extends ReminderOccurrence>(
   reminders: UserReminder[],
-  occurrences: ReminderOccurrence[],
+  occurrences: O[],
   now: Date,
-): DueReminder[] {
-  const latest = new Map<string, DueReminder>();
+): DueReminder<O>[] {
+  const latest = new Map<string, DueReminder<O>>();
   for (const due of pairs(reminders, occurrences)) {
     const deadline = referenceTime(due.occurrence).getTime() + LATE_MINUTES * MINUTE;
     if (due.sendAt > now || now.getTime() >= deadline) continue;

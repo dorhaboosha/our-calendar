@@ -201,6 +201,8 @@ export async function listEvents(
   start: Date,
   end: Date,
   timeZone: string,
+  /** Only these events (a series: all its occurrences); all of them when left out. */
+  eventIds?: string[],
 ): Promise<CalendarEvent[]> {
   const dates = instantRangeToDates(start, end, timeZone);
   // A series may have occurrences in the range if it starts before the range ends, or if
@@ -215,6 +217,7 @@ export async function listEvents(
   const rows = await prisma.event.findMany({
     where: {
       deletedAt: null,
+      ...(eventIds && { id: { in: eventIds } }),
       OR: [
         {
           rrule: null,

@@ -51,7 +51,8 @@
       "UPDATED_this": "שינוי במופע של {date}",
       "DELETED_this": "המופע של {date} נמחק",
       "UPDATED_following": "שינוי מ-{date} והלאה",
-      "DELETED_following": "נמחק מ-{date} והלאה"
+      "DELETED_following": "נמחק מ-{date} והלאה",
+      "REMINDER": "תזכורת"
     },
     "push": {
       "test": "התראת ניסיון: ההתראות פועלות במכשיר הזה."

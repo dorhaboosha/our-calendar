@@ -54,6 +54,25 @@ describe("shortWhen", () => {
 });
 
 describe("describeNotification", () => {
+  it("a reminder: 'תזכורת', then the occurrence's title and time, without how it repeats", () => {
+    const text = describeNotification(
+      {
+        kind: "REMINDER",
+        scope: "this",
+        originalStart: yoga.start,
+        actor: null,
+        details: yoga,
+      },
+      t,
+      OPTIONS,
+    );
+    expect({ ...text, summary: plain(text.summary) }).toEqual({
+      headline: "תזכורת",
+      title: "יוגה",
+      summary: "יום חמישי, 3.12, 18:00–19:00",
+    });
+  });
+
   it("a new series: who and what, then when and how it repeats", () => {
     const text = describeNotification(
       { kind: "CREATED", scope: null, originalStart: null, actor: "maayan", details: yoga },

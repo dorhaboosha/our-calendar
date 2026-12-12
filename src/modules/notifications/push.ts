@@ -1,6 +1,7 @@
 // Notifications on the phone (Web Push, spec 4.6): the devices that turned them on, and
 // sending. Sent right after the change that made the notification (pushSoon, with
-// Next's after()), once; nothing is retried. The bell keeps the notification anyway.
+// Next's after()), or the reminder came due (spec 4.7), once; nothing is retried. The
+// bell keeps the notification anyway.
 //
 // Sending needs the VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY): without them push
 // is off, and settings say so. The private key is a secret.
@@ -12,6 +13,7 @@ import { openEventHref } from "@/components/calendar/open-event";
 import { appConfig } from "@/config/app.config";
 import { prisma } from "@/lib/prisma";
 import messages from "../../../messages/he.json";
+import { LATE_MINUTES, referenceTime } from "@/modules/reminders/times";
 import { describeNotification } from "./display";
 import {
   type NotificationDetails,
@@ -28,6 +30,8 @@ const MINUTE = 60 * 1000;
 const SEND_WITHIN_MINUTES = MERGE_MINUTES;
 /** How long a push service keeps trying a device that is off: one day. */
 const TTL_SECONDS = 24 * 60 * 60;
+/** A reminder is kept at least this long: it may come due right at its deadline. */
+const MIN_REMINDER_TTL_SECONDS = 60;
 
 export type VapidKeys = { publicKey: string; privateKey: string; subject: string };
 
@@ -148,6 +152,7 @@ async function sendToUser(
   keys: VapidKeys,
   send: PushSender,
   now: Date,
+  ttlSeconds = TTL_SECONDS,
 ): Promise<number> {
   const devices = await prisma.pushSubscription.findMany({ where: { userId } });
   const results = await Promise.all(
@@ -158,7 +163,7 @@ async function sendToUser(
           JSON.stringify(message),
           {
             vapidDetails: keys,
-            TTL: TTL_SECONDS,
+            TTL: ttlSeconds,
             urgency: "normal",
           },
         );
@@ -196,13 +201,15 @@ export function pushMessageOf(
     timeZone: appConfig.timeZone,
     locale: appConfig.intlLocale,
   });
-  return { title: text.headline, body: `${text.title}\n${text.summary}`, tag: eventId, url };
+  // A reminder replaces only an earlier reminder for the event, not news of a change.
+  const tag = item.kind === "REMINDER" ? `reminder:${eventId}` : eventId;
+  return { title: text.headline, body: `${text.title}\n${text.summary}`, tag, url };
 }
 
 type Claimed = {
   id: string;
   recipientUserId: string;
-  actorUserId: string;
+  actorUserId: string | null;
   kind: NotificationItem["kind"];
   eventId: string;
   scope: "THIS" | "FOLLOWING" | null;
@@ -233,8 +240,9 @@ export async function sendPendingPushes({
     const keyOf = new Map(users.map((user) => [user.id, user.configKey]));
     let sent = 0;
     for (const notification of claimed) {
-      const actor = keyOf.get(notification.actorUserId);
-      if (!actor) continue;
+      // A reminder has no actor; a change by a user deleted meanwhile isn't sent.
+      const actor = notification.actorUserId === null ? null : keyOf.get(notification.actorUserId);
+      if (actor === undefined) continue;
       const open = openEventOf(notification, notification.originalStart, notification.details, now);
       const scope =
         notification.scope === "THIS"
@@ -247,13 +255,26 @@ export async function sendPendingPushes({
         notification.eventId,
         open ? openEventHref(open) : "/",
       );
-      if ((await sendToUser(notification.recipientUserId, message, keys, send, now)) > 0) sent++;
+      const ttl =
+        notification.kind === "REMINDER" ? reminderTtl(notification.details, now) : undefined;
+      if ((await sendToUser(notification.recipientUserId, message, keys, send, now, ttl)) > 0) {
+        sent++;
+      }
     }
     return sent;
   } catch (error) {
     console.error("Sending push failed:", error instanceof Error ? error.message : error);
     return 0;
   }
+}
+
+/**
+ * How long a push service may hold a reminder for a device that is off: until the
+ * occurrence is LATE_MINUTES under way, as for a reminder sent late (spec 4.7).
+ */
+function reminderTtl(details: NotificationDetails, now: Date): number {
+  const deadline = referenceTime(details).getTime() + LATE_MINUTES * MINUTE;
+  return Math.max(MIN_REMINDER_TTL_SECONDS, Math.floor((deadline - now.getTime()) / 1000));
 }
 
 /**
