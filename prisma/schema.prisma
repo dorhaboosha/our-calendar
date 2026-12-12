@@ -32,6 +32,7 @@ model User {
   notifications     Notification[]     @relation("NotificationRecipient")
   notificationsSent Notification[]     @relation("NotificationActor")
   pushSubscriptions PushSubscription[]
+  reminders         Reminder[]
 
   @@map("user")
 }
@@ -141,6 +142,7 @@ model Event {
   exportMappings   EventExportMapping[]
   exportJobs       ExportJob[]
   notifications    Notification[]
+  reminders        Reminder[]
 
   @@index([startAt, endAt])
   @@index([startDate, endDate])
@@ -324,12 +326,15 @@ model ExportJob {
 
 // ---- Notifications ----
 // When one user creates, changes or deletes an event, the other is told: in the app's
-// bell, and on their phone if they turned that on (spec 4.6).
+// bell, and on their phone if they turned that on (spec 4.6). A user's reminder comes
+// the same way (spec 4.7).
 
 enum NotificationKind {
   CREATED
   UPDATED
   DELETED
+  /// A reminder the recipient set: no actor, and a reminderKey.
+  REMINDER
 }
 
 /// Which occurrences of a series a change was for; a change to the whole event has none.
@@ -338,16 +343,17 @@ enum NotificationScope {
   FOLLOWING
 }
 
-/// One user's notification of a change the other user made. Added in the same
-/// transaction as the change. A later change by the same user to the same event (and
-/// occurrence), within a few minutes and before it was read, updates it instead of
-/// adding another. Kept 30 days.
+/// One user's notification of a change the other user made, or of a reminder the user
+/// set. A change's is added in the same transaction as the change. A later change by the
+/// same user to the same event (and occurrence), within a few minutes and before it was
+/// read, updates it instead of adding another. Kept 30 days.
 model Notification {
   id              String             @id @default(uuid())
   recipientUserId String
   recipient       User               @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actorUserId     String
-  actor           User               @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  /// Who made the change; null only for a reminder (CHECK).
+  actorUserId     String?
+  actor           User?              @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
   kind            NotificationKind
   /// The event, or the series. Events are only soft-deleted, so it stays valid.
   eventId         String
@@ -364,6 +370,9 @@ model Notification {
   /// When it was last sent to the recipient's phones: null, or earlier than updatedAt,
   /// until sent. Sent once, right after the change, never again.
   pushedAt        DateTime?
+  /// A reminder only (CHECK): the reminder and the occurrence's start, so each reminder
+  /// is sent once for each occurrence, even by two runs at once.
+  reminderKey     String?            @unique
   createdAt       DateTime           @default(now())
   /// When it last happened: set again when a later change updates it. The list is
   /// sorted by it.
@@ -390,6 +399,38 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscription")
+}
+
+// ---- Reminders ----
+// A user's reminders for an event, sent at a set time before each occurrence (spec 4.7).
+
+/// One user's reminder for one event (a one-off event, or every occurrence of a series),
+/// a number of minutes before it starts; for an all-day event, before 09:00 on its first
+/// day. Only that user sees and gets it. Not part of the event: setting one neither
+/// changes the event's version nor notifies the other user.
+model Reminder {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// 0 (when it starts) to 40,320 (4 weeks), CHECK.
+  minutesBefore Int
+  createdAt     DateTime @default(now())
+
+  @@unique([userId, eventId, minutesBefore])
+  @@index([eventId])
+  @@map("reminder")
+}
+
+/// A single row (id 1, CHECK): when the app last asked QStash to wake it, so a save asks
+/// again only for an earlier reminder, or once that time has passed.
+model ReminderWake {
+  id        Int      @id @default(1)
+  wakeAt    DateTime
+  updatedAt DateTime @updatedAt
+
+  @@map("reminder_wake")
 }
 
 // ---- Settings shared by both users ----

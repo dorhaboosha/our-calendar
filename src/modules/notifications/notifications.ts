@@ -257,8 +257,9 @@ export async function listNotifications(
   return {
     unread,
     // A user deleted meanwhile takes their notifications along; skip any read before.
+    // Reminders (no actor) aren't listed yet.
     notifications: rows.flatMap((row) => {
-      const actor = userKeys.get(row.actorUserId);
+      const actor = row.actorUserId && userKeys.get(row.actorUserId);
       if (!actor) return [];
       const details = row.details as NotificationDetails;
       return {

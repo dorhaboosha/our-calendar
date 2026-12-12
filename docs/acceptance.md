@@ -44,9 +44,9 @@ their tests are listed as each step of Phase 7 adds them.
 | 27  | The service worker caches nothing: without a connection the app behaves as in criterion 19 | `service-worker.test.ts` "handles only install, activate, push and taps: no fetch, so nothing is cached"; E2E `push.spec.ts` "the service worker is served fresh, for notifications only" | Phase 6 live check, iPhones |
 | 28  | A user sets reminders on any event, from the list or a free time, up to 5; only that user sees and gets them, and the other isn't notified | Phase 7, steps 3 and 6 | Phase 7 live check |
 | 29  | A reminder arrives on time (within about a minute) in the bell and on the phone, also with the app closed, and a tap opens the occurrence | Phase 7, steps 4 and 5 | Phase 7 live check, iPhones |
-| 30  | Each reminder is sent once per occurrence: each occurrence of a series at its own time, none for a cancelled occurrence or a deleted event; a moved event gets its reminders at the new time | Phase 7, steps 2 and 4 | Phase 7 live check |
-| 31  | An all-day event's reminders count from 09:00 on its first day, across clock changes too | Phase 7, step 2 | Phase 7 live check |
-| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | Phase 7, step 4 | — |
+| 30  | Each reminder is sent once per occurrence: each occurrence of a series at its own time, none for a cancelled occurrence or a deleted event; a moved event gets its reminders at the new time | `times.test.ts` (`reminderKey`: a move sends it again; each user and each occurrence on its own); integration `reminders-schema.test.ts` "is saved once per key"; more in step 4 | Phase 7 live check |
+| 31  | An all-day event's reminders count from 09:00 on its first day, across clock changes too | `times.test.ts` "an all-day event: from 09:00 on its first day", "a day or a week before keeps the clock time when summer time starts between", "and when summer time ends between" | Phase 7 live check |
+| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; more in step 4 | — |
 | 33  | The wake-up route refuses a request without a valid QStash signature or `CRON_SECRET` | Phase 7, step 5 | — |
 
 ## Phase 5 live check
