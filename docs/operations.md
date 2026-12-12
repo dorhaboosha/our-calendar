@@ -1,7 +1,8 @@
 # Operations: free-tier limits, backups and monitoring
 
 OurCalendar runs on free plans only: Vercel (the web app), Neon (Postgres), GitHub
-Actions (CI and the scheduled export run) and the Google Calendar API. This page lists
+Actions (CI and the scheduled export run), Upstash QStash (waking the app for reminders)
+and the Google Calendar API. This page lists
 their limits, how far we are from them, what happens if one is reached, and how to back
 up the database and notice problems (spec 9).
 
@@ -21,7 +22,7 @@ Sources: [Hobby plan](https://vercel.com/docs/plans/hobby),
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **1,000,000 function invocations, 4 hours of active CPU, 360 GB-hours of memory, 100 GB transfer a month**      | Two people's page views and the scheduled export run: a small fraction.                    |
 | **A function runs up to 300 seconds** (Fluid compute, the default), and `after()` work counts toward it         | After 2 minutes (`RUN_BUDGET_MS`) the export takes no new batch of jobs (up to 20 each), but a batch already started goes on past that, each Google request giving up after 15 seconds. If Vercel ends the function at 300 seconds, the jobs it held are taken again once their lock is 5 minutes old (`STALE_LOCK_MINUTES`). |
-| **Cron jobs at most once a day**, within the hour                                                               | Not used: the export run stays on GitHub Actions.                                          |
+| **Cron jobs at most once a day**, within the hour                                                               | One: the reminders' safety net, `GET /api/reminders/run` at 05:00 UTC. The export run stays on GitHub Actions. |
 | **Runtime logs are kept for 1 hour**                                                                            | Look at a problem soon after it happens, or reproduce it.                                  |
 | Over a limit, the feature stops until 30 days have passed                                                       | Far from every limit.                                                                      |
 
@@ -41,6 +42,24 @@ Sources: [Neon plans](https://neon.com/docs/introduction/plans),
 | **1 GB storage per project**                                          | A few MB: two users, events and their exports.                                                                                                                                                                                                  | Inserts, updates and deletes fail.                                                                           |
 | **5 GB public network transfer a month, per project**                 | Small queries from Vercel; far below.                                                                                                                                                                                                           | Compute is suspended until the next month.                                                                  |
 | **6 hours of history** (instant restore), 1 manual snapshot, 1 day of monitoring history | See [Backups](#backups-and-restore).                                                                                                                                                                                                            |                                                                                                              |
+
+### Upstash QStash: waking the app for reminders (Free)
+
+Sources: [QStash pricing](https://upstash.com/pricing/qstash),
+[delay](https://upstash.com/docs/qstash/features/delay),
+[retries](https://upstash.com/docs/qstash/features/retry). Read on 2026-12-11.
+
+| Limit                                                        | Our use                                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| **1,000 messages a day** (each delivery attempt counts)      | One message per reminder time that comes first, plus one after a save makes a reminder earlier: a few a day.                   |
+| **A message waits at most 7 days**                           | A reminder further ahead is asked for by a later run: the daily cron, a save, or a page view.                                  |
+| A failed call is retried 3 times (after 12 s, 2.5 min, 30 min) | A wake that still fails is caught by the daily cron or the next page view. A late reminder still goes until 10 minutes after the start. |
+| Logs and failed messages are kept 3 days                     | Upstash console > QStash > Logs.                                                                                                |
+
+Each wake starts Neon's compute for about 5 minutes (it scales to zero after 5 idle
+minutes): a few reminders a day are a few CU-minutes. Asking every few minutes instead
+would have kept it awake all month, about 720 hours, past the free 100 CU-hours (about
+400 hours at 0.25 CU); see the spec's decision log, 2026-12-11.
 
 ### GitHub Actions: CI and the scheduled export run
 
@@ -99,6 +118,7 @@ All read-only:
   transfer. Settings > Compute: the compute size range.
 - **GitHub:** Actions > Export jobs: recent runs, and whether the workflow is enabled.
 - **Google Cloud:** APIs & Services > Google Calendar API > Metrics and Quotas.
+- **Upstash:** the console's QStash page: messages this day and month, and the logs.
 
 Measured use is recorded below and in the spec's decision log when checked.
 
@@ -189,6 +209,10 @@ Measured use is recorded below and in the spec's decision log when checked.
 - **Vercel:** deployments and runtime logs in the dashboard. Hobby keeps runtime logs
   for **one hour** only, so look soon after a problem, or reproduce it.
 - **Neon:** the Monitoring page (1 day of history) and the usage page above.
+- **Reminders:** a run that failed is logged as `Sending reminders failed:` or
+  `Scheduling reminders failed:` with the message only. QStash's logs (3 days) show each
+  wake and whether the app answered; a wake that keeps failing (401: the signing keys
+  in Vercel don't match) ends in its dead-letter queue.
 - **Notifications on the phone:** a send that failed is logged as `Push failed:` with the
   push service's status (never the device's address). A device the service says is
   gone is deleted on its own; its user turns notifications on again in settings.
