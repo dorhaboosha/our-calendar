@@ -6,6 +6,7 @@ import { requireUser } from "@/modules/auth/current-user";
 import { exportNeedsAction } from "@/modules/google-export/connection";
 import { exportWhenDue } from "@/modules/google-export/trigger";
 import { countUnread } from "@/modules/notifications/notifications";
+import { remindersWhenDue } from "@/modules/reminders/wake";
 import { AppHeader } from "./app-header";
 
 // Every page in the (app) group requires a signed-in user.
@@ -32,8 +33,10 @@ async function SignedIn({ children }: { children: ReactNode }) {
     countUnread(user.id),
     getTranslations("connection"),
   ]);
-  // Export retries that came due run when someone uses the app (and every 30 minutes).
+  // Export retries that came due run when someone uses the app (and every 30 minutes);
+  // so do reminders, in case a wake from QStash was lost.
   exportWhenDue();
+  remindersWhenDue();
   return (
     // On a phone a column, so the calendar can fill what is left of the screen (page.tsx).
     <Box
