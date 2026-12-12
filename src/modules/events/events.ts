@@ -9,6 +9,7 @@ import {
   detailsOf,
   notifyChange,
 } from "@/modules/notifications/notifications";
+import { copyReminders } from "@/modules/reminders/reminders";
 import {
   type Occurrence,
   type RepeatScope,
@@ -675,8 +676,8 @@ async function setException(
  * "This and following": the series stops before the occurrence, and a new series (or a
  * one-off event, if the draft doesn't repeat) starts from it, pointing back to the
  * original. Changes to the later occurrences move to the new series if the times and
- * days stay the same, and are dropped otherwise. From the first occurrence, it is a
- * change to the whole series.
+ * days stay the same, and are dropped otherwise. Each user's reminders are copied to the
+ * new series. From the first occurrence, it is a change to the whole series.
  */
 async function updateFollowing(
   id: string,
@@ -729,6 +730,7 @@ async function updateFollowing(
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
+    await copyReminders(tx, id, created.id);
     await tx.eventException.updateMany({
       where: { id: { in: moved } },
       data: { eventId: created.id },

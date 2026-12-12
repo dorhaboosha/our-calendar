@@ -1,6 +1,7 @@
 import { appConfig } from "@/config/app.config";
 import { getCurrentUser } from "@/modules/auth/current-user";
 import { MAX_RANGE_DAYS, listEvents } from "@/modules/events/events";
+import { type EventWithReminders, remindersByEvent } from "@/modules/reminders/reminders";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -26,7 +27,16 @@ export async function GET(request: Request) {
     return Response.json({ error: "invalid range" }, { status: 400, headers: NO_STORE });
   }
 
-  const events = await listEvents(start, end, appConfig.timeZone);
+  const listed = await listEvents(start, end, appConfig.timeZone);
+  // Each event carries the signed-in user's own reminders, never the other user's.
+  const reminders = await remindersByEvent(
+    user.id,
+    listed.map((event) => event.id),
+  );
+  const events: EventWithReminders[] = listed.map((event) => ({
+    ...event,
+    reminders: reminders.get(event.id) ?? [],
+  }));
   return Response.json({ events }, { headers: NO_STORE });
 }
 
