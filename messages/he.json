@@ -225,6 +225,38 @@
     }
   },
   "reminders": {
+    "label": "תזכורות",
+    "add": "הוספת תזכורת",
+    "custom": "זמן אחר…",
+    "amount": "כמה",
+    "unit": "יחידה",
+    "units": {
+      "minutes": "דקות",
+      "hours": "שעות",
+      "days": "ימים",
+      "weeks": "שבועות"
+    },
+    "addCustom": "הוספה",
+    "cancelCustom": "ביטול",
+    "cancelCustomLabel": "ביטול הזמן האחר",
+    "customInvalid": "יש לכתוב מספר שלם, עד 4 שבועות לפני.",
+    "remove": "הסרת התזכורת: {label}",
+    "max": "אפשר עד 5 תזכורות לאירוע.",
+    "atStart": "בזמן האירוע",
+    "atStartAllDay": "ביום האירוע, 09:00",
+    "atNine": "{when}, 09:00",
+    "before": {
+      "minutes": "{count, plural, one {דקה לפני} other {# דקות לפני}}",
+      "hours": "{count, plural, one {שעה לפני} two {שעתיים לפני} other {# שעות לפני}}",
+      "days": "{count, plural, one {יום לפני} two {יומיים לפני} other {# ימים לפני}}",
+      "weeks": "{count, plural, one {שבוע לפני} two {שבועיים לפני} other {# שבועות לפני}}"
+    },
+    "help": "רק לך, בפעמון ובטלפון.",
+    "allDayHelp": "רק לך, בפעמון ובטלפון. ביום שלם, מ-09:00 ביום הראשון.",
+    "mine": "התזכורות שלי",
+    "none": "אין תזכורות.",
+    "saving": "שומר…",
+    "saveFailed": "שמירת התזכורות נכשלה. נסו שוב.",
     "errors": {
       "invalid": "זמן התזכורת אינו תקין (עד 4 שבועות לפני).",
       "tooMany": "אפשר עד 5 תזכורות לאירוע.",

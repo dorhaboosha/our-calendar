@@ -43,6 +43,7 @@ import {
 } from "@/modules/events/validation";
 import type { EventField } from "@/modules/events/validation";
 import { dialogFromMdUp } from "./dialog-styles";
+import { RemindersField } from "./reminders-field";
 
 type Props = {
   initialValues: EventFormValues;
@@ -85,6 +86,9 @@ export function EventFormDialog({
 }: Props) {
   const t = useTranslations();
   const [values, setValues] = useState(initialValues);
+  // A new event's reminders, for the user creating it (spec 4.7). An existing event's
+  // are changed in its details instead: they aren't part of the event.
+  const [reminders, setReminders] = useState<number[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<EventField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -105,7 +109,7 @@ export function EventFormDialog({
       const input = toEventInput(scope === "this" ? { ...values, repeat: NO_REPEAT } : values);
       const result = editing
         ? await updateEventAction(editing.id, editing.version, input, target)
-        : await createEventAction(input);
+        : await createEventAction(input, reminders);
       if (result.ok) {
         onSaved(result.event);
         onClose();
@@ -301,31 +305,43 @@ export function EventFormDialog({
                     )}
                   </Grid>
 
+                  {/* A new event's reminders beside the repeat choice: on a phone, the
+                      form still fits the screen. One occurrence has neither. */}
                   {!oneOccurrence && (
-                    <Field.Root {...field("repeatFrequency")}>
-                      <Field.Label>{t("eventForm.repeat.label")}</Field.Label>
-                      <NativeSelect.Root>
-                        <NativeSelect.Field
-                          value={repeat.frequency}
-                          onChange={(e) =>
-                            setValues((current) =>
-                              withFrequency(
-                                current,
-                                e.target.value as RepeatFormValues["frequency"],
-                              ),
-                            )
-                          }
-                        >
-                          {(["none", ...FREQUENCIES] as const).map((frequency) => (
-                            <option key={frequency} value={frequency}>
-                              {t(`eventForm.repeat.${frequency}`)}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                        <NativeSelect.Indicator />
-                      </NativeSelect.Root>
-                      {error("repeatFrequency")}
-                    </Field.Root>
+                    <Grid templateColumns={!editing ? "1fr 1fr" : "1fr"} gap="4">
+                      <Field.Root {...field("repeatFrequency")}>
+                        <Field.Label>{t("eventForm.repeat.label")}</Field.Label>
+                        <NativeSelect.Root>
+                          <NativeSelect.Field
+                            value={repeat.frequency}
+                            onChange={(e) =>
+                              setValues((current) =>
+                                withFrequency(
+                                  current,
+                                  e.target.value as RepeatFormValues["frequency"],
+                                ),
+                              )
+                            }
+                          >
+                            {(["none", ...FREQUENCIES] as const).map((frequency) => (
+                              <option key={frequency} value={frequency}>
+                                {t(`eventForm.repeat.${frequency}`)}
+                              </option>
+                            ))}
+                          </NativeSelect.Field>
+                          <NativeSelect.Indicator />
+                        </NativeSelect.Root>
+                        {error("repeatFrequency")}
+                      </Field.Root>
+                      {!editing && (
+                        <RemindersField
+                          value={reminders}
+                          onChange={setReminders}
+                          isAllDay={values.isAllDay}
+                          disabled={pending}
+                        />
+                      )}
+                    </Grid>
                   )}
 
                   {!oneOccurrence && isWeekly && (

@@ -6,31 +6,73 @@ import {
   CloseButton,
   DataList,
   Dialog,
+  Grid,
   HStack,
   Portal,
   Stack,
   Text,
 } from "@chakra-ui/react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { setMyRemindersAction } from "@/app/(app)/reminder-actions";
 import { appConfig, getUserConfig } from "@/config/app.config";
 import { describeRepeat, describeWhen, summarizeRepeat } from "@/modules/events/display";
 import type { CalendarEvent } from "@/modules/events/events";
 import { isLocalDate, toLocal } from "@/modules/events/time";
 import { SHARED_OWNER } from "@/modules/events/validation";
 import { dialogFromMdUp } from "./dialog-styles";
+import { RemindersField, RemindersHelp } from "./reminders-field";
 
 type Props = {
-  event: CalendarEvent;
+  /** With the signed-in user's own reminders, as the calendar loads them. */
+  event: CalendarEvent & { reminders?: number[] };
   /** The event's color in the calendar (its owner's). */
   color: string;
   onEdit: () => void;
   onDelete: () => void;
   onClose: () => void;
+  /** The user's reminders for the event were saved (for a series: every occurrence). */
+  onRemindersSaved: (reminders: number[]) => void;
 };
 
 /** What clicking an event opens: its details, with "edit" and "delete". */
-export function EventDetailsDialog({ event, color, onEdit, onDelete, onClose }: Props) {
+export function EventDetailsDialog({
+  event,
+  color,
+  onEdit,
+  onDelete,
+  onClose,
+  onRemindersSaved,
+}: Props) {
   const t = useTranslations();
+  // One's own reminders (spec 4.7), saved at each change: they aren't part of the event,
+  // so changing them needs no "edit" and no choice of occurrences.
+  const [reminders, setReminders] = useState(event.reminders ?? []);
+  const [savingReminders, setSavingReminders] = useState(false);
+  const [remindersError, setRemindersError] = useState<string | null>(null);
+
+  async function saveReminders(next: number[]) {
+    const before = reminders;
+    setReminders(next);
+    setSavingReminders(true);
+    setRemindersError(null);
+    try {
+      const result = await setMyRemindersAction(event.id, next);
+      if (result.ok) {
+        setReminders(result.minutesBefore);
+        onRemindersSaved(result.minutesBefore);
+      } else {
+        setReminders(before);
+        setRemindersError(result.message);
+      }
+    } catch {
+      setReminders(before);
+      setRemindersError(t("reminders.saveFailed"));
+    } finally {
+      setSavingReminders(false);
+    }
+  }
+
   const when = describeWhen(event, appConfig.timeZone, appConfig.intlLocale);
   const userName = (key: string) => getUserConfig(key)?.displayName ?? key;
   const owner = event.owner === SHARED_OWNER ? t("common.shared") : userName(event.owner);
@@ -111,6 +153,25 @@ export function EventDetailsDialog({ event, color, onEdit, onDelete, onClose }: 
                     </DataList.Item>
                   )}
                 </DataList.Root>
+
+                <Stack gap="2">
+                  <Grid templateColumns="1fr" gap="2">
+                    <RemindersField
+                      value={reminders}
+                      onChange={saveReminders}
+                      isAllDay={event.isAllDay}
+                      disabled={savingReminders}
+                      label={t("reminders.mine")}
+                    />
+                  </Grid>
+                  {remindersError ? (
+                    <Text fontSize="sm" color="fg.error" role="alert">
+                      {remindersError}
+                    </Text>
+                  ) : (
+                    <RemindersHelp isAllDay={event.isAllDay} />
+                  )}
+                </Stack>
 
                 <Text fontSize="sm" color="fg.muted">
                   {t("eventDetails.createdBy", { name: userName(event.createdBy) })}

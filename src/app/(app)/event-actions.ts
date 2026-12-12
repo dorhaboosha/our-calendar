@@ -15,6 +15,7 @@ import {
 import { REPEAT_SCOPES } from "@/modules/events/recurrence";
 import { exportSoon } from "@/modules/google-export/trigger";
 import { pushSoon } from "@/modules/notifications/trigger";
+import { parseMinutesBefore, setMyReminders } from "@/modules/reminders/reminders";
 import { remindersSoon } from "@/modules/reminders/wake";
 import { type EventField, validateEvent } from "@/modules/events/validation";
 
@@ -39,11 +40,26 @@ export async function getEventAction(
   return event ? { ok: true, event } : failure({ ok: false, reason: "notFound" });
 }
 
-export async function createEventAction(input: unknown): Promise<EventActionResult> {
+/**
+ * Creates an event, with the creating user's own reminders for it (spec 4.7; none by
+ * default). The reminders are checked first, so a refused one saves nothing.
+ */
+export async function createEventAction(
+  input: unknown,
+  reminders: unknown = [],
+): Promise<EventActionResult> {
   const user = await requireUser();
   const validation = validateEvent(input);
   if (!validation.ok) return fieldErrors(validation.errors);
+  const parsed = parseMinutesBefore(reminders);
+  if (!parsed.ok) {
+    const t = await getTranslations("reminders.errors");
+    return { ok: false, message: t(parsed.reason) };
+  }
   const result = await createEvent(validation.draft, user.id);
+  if (result.ok && parsed.minutesBefore.length > 0) {
+    await setMyReminders(user.id, result.event.id, parsed.minutesBefore);
+  }
   return saved(result);
 }
 

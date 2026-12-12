@@ -33,6 +33,7 @@ vi.mock("next-intl/server", async () => {
 });
 
 const { setMyRemindersAction } = await import("@/app/(app)/reminder-actions");
+const { createEventAction } = await import("@/app/(app)/event-actions");
 const { GET } = await import("@/app/api/events/route");
 
 beforeEach(async () => {
@@ -206,6 +207,27 @@ describe("setMyRemindersAction", () => {
         message: messages.reminders.errors.notFound,
       });
     }
+  });
+});
+
+describe("createEventAction with reminders", () => {
+  const dentist = { ...yoga, title: "Dentist", owner: "dor", repeat: undefined };
+
+  it("saves the creating user's reminders with the event", async () => {
+    signInAs("dor");
+    const result = await createEventAction(dentist, [1440, 60]);
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    expect(await mine(dorId, result.event.id)).toEqual([60, 1440]);
+    expect(await mine(maayanId, result.event.id)).toEqual([]);
+  });
+
+  it("a reminder that isn't valid saves nothing, not even the event", async () => {
+    signInAs("dor");
+    expect(await createEventAction(dentist, [99999])).toEqual({
+      ok: false,
+      message: messages.reminders.errors.invalid,
+    });
+    expect(await prisma.event.count()).toBe(0);
   });
 });
 
