@@ -439,7 +439,15 @@ async function columnsFor(
   };
 }
 
-export async function createEvent(draft: EventDraft, actorUserId: string): Promise<EventResult> {
+/**
+ * Creates an event, with the creating user's own reminders for it (minutes before, already
+ * checked): both are saved together, or neither.
+ */
+export async function createEvent(
+  draft: EventDraft,
+  actorUserId: string,
+  reminders: number[] = [],
+): Promise<EventResult> {
   const columns = await columnsFor(draft);
   if (!columns.ok) return columns;
   const { id } = await prisma.$transaction(async (tx) => {
@@ -452,6 +460,15 @@ export async function createEvent(draft: EventDraft, actorUserId: string): Promi
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
+    if (reminders.length > 0) {
+      await tx.reminder.createMany({
+        data: reminders.map((minutesBefore) => ({
+          userId: actorUserId,
+          eventId: created.id,
+          minutesBefore,
+        })),
+      });
+    }
     await notifyChange(tx, {
       actorUserId,
       kind: "CREATED",
@@ -733,7 +750,7 @@ async function updateFollowing(
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
-    await copyReminders(tx, id, created.id);
+    await copyReminders(tx, id, created.id, occurrence.start);
     await tx.eventException.updateMany({
       where: { id: { in: moved } },
       data: { eventId: created.id },

@@ -231,6 +231,17 @@ describe("sendPendingPushes", () => {
     expect(push.got[1].message.body).toContain("ארוחה");
   });
 
+  it("one changed after the run started is taken once, not again by the next run", async () => {
+    await savePushSubscription(dorId, device("dor-phone"));
+    const started = new Date();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await maayanCreates(dinner);
+    const push = fakePushService();
+    expect(await sendPendingPushes({ now: started, send: push.send })).toBe(1);
+    expect(await sendPendingPushes({ send: push.send })).toBe(0);
+    expect(push.got).toHaveLength(1);
+  });
+
   it("not one from more than a few minutes ago, and nothing without the keys", async () => {
     await savePushSubscription(dorId, device("dor-phone"));
     await maayanCreates(dinner);

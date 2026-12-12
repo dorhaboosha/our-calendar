@@ -32,7 +32,8 @@ type Props = {
   onDelete: () => void;
   onClose: () => void;
   /** The user's reminders for the event were saved (for a series: every occurrence). */
-  onRemindersSaved: (reminders: number[]) => void;
+  /** For the event with this id (the dialog may have moved on to another meanwhile). */
+  onRemindersSaved: (eventId: string, reminders: number[]) => void;
 };
 
 /** What clicking an event opens: its details, with "edit" and "delete". */
@@ -60,7 +61,7 @@ export function EventDetailsDialog({
       const result = await setMyRemindersAction(event.id, next);
       if (result.ok) {
         setReminders(result.minutesBefore);
-        onRemindersSaved(result.minutesBefore);
+        onRemindersSaved(event.id, result.minutesBefore);
       } else {
         setReminders(before);
         setRemindersError(result.message);

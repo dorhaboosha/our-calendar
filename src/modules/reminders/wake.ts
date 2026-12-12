@@ -47,27 +47,34 @@ export async function scheduleNextWake({
 }
 
 /**
- * Sends the reminders that are due, then schedules the next wake. Never throws: a
- * failure is logged (only its message), and the next run tries again. Returns how many
+ * Sends the reminders that are due, then schedules the next wake, even if sending
+ * failed. Never throws: a failure is logged (only its message) and reported as ok:
+ * false, so the caller can ask to be called again (QStash retries). Returns how many
  * reminders were sent.
  */
 export async function runReminders({
   now = new Date(),
   send,
   publish,
-}: { now?: Date; send?: PushSender; publish?: WakePublisher | null } = {}): Promise<number> {
+}: { now?: Date; send?: PushSender; publish?: WakePublisher | null } = {}): Promise<{
+  sent: number;
+  ok: boolean;
+}> {
   let sent = 0;
+  let ok = true;
   try {
     sent = await sendDueReminders({ now, ...(send && { send }) });
   } catch (error) {
+    ok = false;
     console.error("Sending reminders failed:", error instanceof Error ? error.message : error);
   }
   try {
     await scheduleNextWake({ now, ...(publish !== undefined && { publish }) });
   } catch (error) {
+    ok = false;
     console.error("Scheduling reminders failed:", error instanceof Error ? error.message : error);
   }
-  return sent;
+  return { sent, ok };
 }
 
 let lastIdleCheck = 0;

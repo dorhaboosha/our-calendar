@@ -251,6 +251,57 @@ describe("sendDueReminders", () => {
     expect(await reminders()).toHaveLength(2);
   });
 
+  it("a series split from an occurrence: what was sent isn't sent again, unless its time changed", async () => {
+    const series = await create(pilates);
+    await remind(series, [60]);
+    const at = (day: number, time = "10:00") =>
+      toInstant(`2026-11-${String(day).padStart(2, "0")}`, time, TZ).toISOString();
+    const run = async (time: string) => sendDueReminders({ now: new Date(time), send: quiet });
+    expect(await run("2026-11-19T07:00:00Z")).toBe(1); // 09:00, an hour before the 19th
+
+    // A new title from the 19th on: same times, so the 19th's reminder isn't sent again.
+    const renamed = await change(
+      series,
+      { ...pilates, title: "יוגה", startDate: "2026-11-19", endDate: "2026-11-19" },
+      { scope: "following", originalStart: at(19) },
+    );
+    expect(await run("2026-11-19T07:05:00Z")).toBe(0);
+    expect(await run("2026-11-26T07:00:00Z")).toBe(1);
+
+    // From the 26th on, an hour later: the 26th's reminder goes again, for 11:00.
+    await change(
+      renamed,
+      {
+        ...pilates,
+        title: "יוגה",
+        startDate: "2026-11-26",
+        endDate: "2026-11-26",
+        startTime: "11:00",
+        endTime: "12:00",
+      },
+      { scope: "following", originalStart: at(26) },
+    );
+    expect(await run("2026-11-26T08:00:00Z")).toBe(1);
+    expect(await reminders()).toHaveLength(3);
+  });
+
+  it("a reminder added by a run that stopped before its push goes out on the next run", async () => {
+    const event = await create(dentist);
+    await remind(event, [60]);
+    const push = fakePushService();
+    // Without the keys the push isn't taken: as if the run had stopped after the bell.
+    vi.stubEnv("VAPID_PUBLIC_KEY", "");
+    expect(await sendDueReminders({ now: new Date("2026-12-15T07:00:00Z"), send: push.send })).toBe(
+      1,
+    );
+    expect(push.got).toEqual([]);
+    vi.stubEnv("VAPID_PUBLIC_KEY", webpush.generateVAPIDKeys().publicKey);
+    expect(await sendDueReminders({ now: new Date("2026-12-15T07:01:00Z"), send: push.send })).toBe(
+      0,
+    );
+    expect(push.got).toHaveLength(1);
+  });
+
   it("a deleted event sends nothing", async () => {
     const event = await create(dentist);
     await remind(event, [60]);

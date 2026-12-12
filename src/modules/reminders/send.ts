@@ -56,7 +56,8 @@ export async function remindersWithOccurrences(
 /**
  * Adds a bell notification for each reminder whose time has come (once per reminder and
  * occurrence, even with two runs at once: reminderKey is unique), then sends them to the
- * phones. Returns how many were added.
+ * phones; also any added by an earlier run that stopped before sending them. Returns how
+ * many were added.
  */
 export async function sendDueReminders({
   now = new Date(),
@@ -91,13 +92,14 @@ export async function sendDueReminders({
     }),
     skipDuplicates: true,
   });
-  if (count === 0) return 0;
-  await prisma.notification.deleteMany({
-    where: {
-      recipientUserId: { in: [...new Set(due.map(({ reminder }) => reminder.userId))] },
-      updatedAt: { lt: new Date(now.getTime() - KEEP_DAYS * DAY) },
-    },
-  });
   await sendPendingPushes({ now, ...(send && { send }) });
+  if (count > 0) {
+    await prisma.notification.deleteMany({
+      where: {
+        recipientUserId: { in: [...new Set(due.map(({ reminder }) => reminder.userId))] },
+        updatedAt: { lt: new Date(now.getTime() - KEEP_DAYS * DAY) },
+      },
+    });
+  }
   return count;
 }

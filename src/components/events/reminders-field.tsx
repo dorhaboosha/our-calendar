@@ -60,7 +60,7 @@ export function RemindersField({ value, onChange, isAllDay, disabled = false, la
   }
 
   function addCustom() {
-    if (!custom) return;
+    if (!custom || disabled) return;
     const minutes = minutesOf(custom.amount, custom.unit);
     if (minutes === null) {
       setCustomInvalid(true);
@@ -127,13 +127,14 @@ export function RemindersField({ value, onChange, isAllDay, disabled = false, la
               </NativeSelect.Field>
               <NativeSelect.Indicator />
             </NativeSelect.Root>
-            <Button variant="outline" onClick={addCustom}>
+            <Button variant="outline" onClick={addCustom} disabled={disabled}>
               {t("reminders.addCustom")}
             </Button>
             {/* Not just "ביטול": the event form has its own. */}
             <Button
               variant="ghost"
               aria-label={t("reminders.cancelCustomLabel")}
+              disabled={disabled}
               onClick={() => setCustom(null)}
             >
               {t("reminders.cancelCustom")}

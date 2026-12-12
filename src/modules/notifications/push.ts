@@ -231,7 +231,7 @@ export async function sendPendingPushes({
   try {
     const since = new Date(now.getTime() - SEND_WITHIN_MINUTES * MINUTE);
     const claimed = await prisma.$queryRaw<Claimed[]>`
-      UPDATE "notification" SET "pushedAt" = ${now}
+      UPDATE "notification" SET "pushedAt" = GREATEST(${now}, "updatedAt")
        WHERE ("pushedAt" IS NULL OR "pushedAt" < "updatedAt") AND "updatedAt" >= ${since}
       RETURNING "id", "recipientUserId", "actorUserId", "kind", "eventId", "scope",
                 "originalStart", "details"`;

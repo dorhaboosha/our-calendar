@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The route that wakes reminders (spec 4.7): from QStash only with its signature, from
 // Vercel's cron only with CRON_SECRET.
 
-const runReminders = vi.fn(async () => 2);
+const runReminders = vi.fn(async () => ({ sent: 2, ok: true }));
 vi.mock("@/modules/reminders/wake", () => ({ runReminders }));
 
 const { GET, POST } = await import("@/app/api/reminders/run/route");
@@ -66,6 +66,13 @@ describe("POST /api/reminders/run (QStash)", () => {
     const response = await post(headers);
     expect(response.status).toBe(401);
     expect(runReminders).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 when the run failed, so QStash calls again", async () => {
+    runReminders.mockResolvedValueOnce({ sent: 0, ok: false });
+    const response = await post({ "upstash-signature": sign("") });
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ sent: 0, error: "failed" });
   });
 
   it("refuses a signature for another body", async () => {

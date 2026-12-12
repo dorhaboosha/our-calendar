@@ -43,9 +43,10 @@ export async function setMyReminders(
   const { minutesBefore } = parsed;
   return prisma.$transaction(async (tx) => {
     // Locks the event, so a deletion that commits meanwhile can't leave reminders behind
-    // on it (it would wait for this, or this sees it deleted).
+    // on it (it would wait for this, or this sees it deleted), and two saves for it run
+    // one after the other: the later one replaces the earlier, never a mix of both.
     const [event] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "event" WHERE "id" = ${eventId} AND "deletedAt" IS NULL FOR SHARE`;
+      SELECT "id" FROM "event" WHERE "id" = ${eventId} AND "deletedAt" IS NULL FOR UPDATE`;
     if (!event) return { ok: false, reason: "notFound" } as const;
     await tx.reminder.deleteMany({
       where: { userId, eventId, minutesBefore: { notIn: minutesBefore } },
@@ -77,20 +78,49 @@ export async function remindersByEvent(
 
 /**
  * Within a transaction: gives a new series every user's reminders of the series it was
- * split from ("this and following"), so they go on for the later occurrences.
+ * split from ("this and following", from the occurrence at fromStart), so they go on for
+ * the later occurrences. A reminder already sent for one of them is kept as sent for its
+ * copy: it goes again only if the occurrence's time changes (reminderKey).
  */
 export async function copyReminders(
   tx: Prisma.TransactionClient,
   fromEventId: string,
   toEventId: string,
+  fromStart: string,
 ): Promise<void> {
   const reminders = await tx.reminder.findMany({
     where: { eventId: fromEventId },
-    select: { userId: true, minutesBefore: true },
+    select: { id: true, userId: true, minutesBefore: true },
   });
   if (reminders.length === 0) return;
-  await tx.reminder.createMany({
-    data: reminders.map((reminder) => ({ ...reminder, eventId: toEventId })),
-    skipDuplicates: true,
+  const copies = await tx.reminder.createManyAndReturn({
+    data: reminders.map(({ userId, minutesBefore }) => ({
+      userId,
+      minutesBefore,
+      eventId: toEventId,
+    })),
+    select: { id: true, userId: true, minutesBefore: true },
   });
+  const copyOf = new Map(
+    reminders.map((reminder) => [
+      reminder.id,
+      copies.find(
+        (copy) => copy.userId === reminder.userId && copy.minutesBefore === reminder.minutesBefore,
+      )!.id,
+    ]),
+  );
+  // Original starts compare as text: all ISO instants, or all dates.
+  const sent = await tx.notification.findMany({
+    where: { kind: "REMINDER", eventId: fromEventId, originalStart: { gte: fromStart } },
+    select: { id: true, reminderKey: true },
+  });
+  for (const { id, reminderKey } of sent) {
+    const at = reminderKey!.indexOf("@");
+    const copy = copyOf.get(reminderKey!.slice(0, at));
+    if (!copy) continue;
+    await tx.notification.update({
+      where: { id },
+      data: { reminderKey: `${copy}${reminderKey!.slice(at)}` },
+    });
+  }
 }

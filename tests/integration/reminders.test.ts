@@ -172,6 +172,19 @@ describe("splitting a series", () => {
   });
 });
 
+describe("createEvent with reminders", () => {
+  it("saves both or neither", async () => {
+    const validation = validateEvent({ ...yoga, repeat: undefined });
+    if (!validation.ok) throw new Error("invalid");
+    // A reminder the database refuses (beyond 4 weeks) leaves no event behind.
+    await expect(createEvent(validation.draft, dorId, [99999])).rejects.toThrow();
+    expect(await prisma.event.count()).toBe(0);
+    const result = await createEvent(validation.draft, dorId, [15]);
+    if (!result.ok) throw new Error(result.reason);
+    expect(await mine(dorId, result.event.id)).toEqual([15]);
+  });
+});
+
 describe("setMyRemindersAction", () => {
   it("needs a signed-in user", async () => {
     const event = await create();

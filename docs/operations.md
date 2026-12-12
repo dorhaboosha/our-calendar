@@ -210,9 +210,10 @@ Measured use is recorded below and in the spec's decision log when checked.
   for **one hour** only, so look soon after a problem, or reproduce it.
 - **Neon:** the Monitoring page (1 day of history) and the usage page above.
 - **Reminders:** a run that failed is logged as `Sending reminders failed:` or
-  `Scheduling reminders failed:` with the message only. QStash's logs (3 days) show each
-  wake and whether the app answered; a wake that keeps failing (401: the signing keys
-  in Vercel don't match) ends in its dead-letter queue.
+  `Scheduling reminders failed:` with the message only, and the run answers 500, so
+  QStash calls again. QStash's logs (3 days) show each wake and whether the app
+  answered; a wake that keeps failing (401: the signing keys in Vercel don't match; 500:
+  the run fails) ends in its dead-letter queue.
 - **Notifications on the phone:** a send that failed is logged as `Push failed:` with the
   push service's status (never the device's address). A device the service says is
   gone is deleted on its own; its user turns notifications on again in settings.

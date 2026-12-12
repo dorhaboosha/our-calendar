@@ -489,12 +489,14 @@ export function Calendar({
           }
           onDelete={() => setPanel({ kind: "delete", event: panel.event })}
           onClose={closePanel}
-          onRemindersSaved={(reminders) => {
-            // Kept for this window (back from "edit" or "delete"), and loaded again for
-            // the calendar's other occurrences of the event.
+          onRemindersSaved={(eventId, reminders) => {
+            // Kept in whichever window now shows the event (the details, or "edit" or
+            // "delete", which go back to them), and loaded again for the calendar's other
+            // occurrences of it. A save that ends after another event was opened leaves
+            // that one alone.
             setPanel((current) =>
-              current?.kind === "details"
-                ? { ...current, event: { ...current.event, reminders } }
+              current && current.kind !== "create" && current.event.id === eventId
+                ? ({ ...current, event: { ...current.event, reminders } } as Panel)
                 : current,
             );
             refetchEvents();

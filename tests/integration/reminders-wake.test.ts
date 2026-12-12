@@ -112,16 +112,16 @@ describe("runReminders", () => {
   it("sends what is due, then asks for the next", async () => {
     await withReminders([60, 1440]);
     const qstash = fakeQstash();
-    const sent = await runReminders({
+    const result = await runReminders({
       now: new Date("2026-12-14T08:00:00Z"),
       send: quiet,
       ...qstash,
     });
-    expect(sent).toBe(1);
+    expect(result).toEqual({ sent: 1, ok: true });
     expect(qstash.asked).toEqual(["2026-12-15T07:00:00.000Z"]);
   });
 
-  it("never throws: a refused wake is logged, and asked for again next time", async () => {
+  it("never throws: a refused wake is logged, reported, and asked for again next time", async () => {
     await withReminders([60]);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const publish = async () => {
@@ -129,7 +129,7 @@ describe("runReminders", () => {
     };
     await expect(
       runReminders({ now: new Date("2026-12-13T12:00:00Z"), send: quiet, publish }),
-    ).resolves.toBe(0);
+    ).resolves.toEqual({ sent: 0, ok: false });
     expect(error).toHaveBeenCalledWith(
       "Scheduling reminders failed:",
       "QStash publish failed: 500",
