@@ -92,7 +92,10 @@ export function remindersSoon() {
   }
 }
 
-/** When the calendar loads its events (GET /api/events): runs after the response, at most once a minute. */
+/**
+ * When the calendar loads its events or the bell its notifications: runs after the
+ * response, at most once a minute.
+ */
 export function remindersWhenDue(now = Date.now()) {
   if (now - lastIdleCheck < IDLE_CHECK_INTERVAL_MS) return;
   lastIdleCheck = now;

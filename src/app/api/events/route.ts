@@ -17,9 +17,10 @@ export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   // Someone is using the app: export retries that came due run (besides every 30
-  // minutes), and so do reminders, in case a wake from QStash was lost. Here, not in the
-  // layout: a page's render may be a prerender (after a Server Action, with Cache
-  // Components), where after() can't fetch; a route handler's runs after its response.
+  // minutes), and so do reminders, in case a wake from QStash was lost. Here and in GET
+  // /api/notifications (the bell, on any page), not in the layout: a page's render may
+  // be a prerender (after a Server Action, with Cache Components), where after() can't
+  // fetch; a route handler's runs after its response.
   exportWhenDue();
   remindersWhenDue();
 

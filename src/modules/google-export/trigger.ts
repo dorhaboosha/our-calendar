@@ -1,7 +1,8 @@
 // When the export jobs run. There is no worker process (Vercel runs functions only), so
 // jobs run in the app's own requests:
 // - right after a change, once the response is sent (exportSoon, with Next's after());
-// - when the calendar loads its events, for retries that came due (exportWhenDue);
+// - when the calendar loads its events or the bell its notifications, for retries that
+//   came due (exportWhenDue);
 // - every 30 minutes from GitHub Actions, through POST /api/jobs/run, so retries happen
 //   even when nobody uses the app.
 // Two runs at once can't take the same job (the outbox locks them); within one server,
@@ -72,7 +73,10 @@ export function exportSoon() {
   }
 }
 
-/** When the calendar loads its events: runs due jobs (retries) after the response, at most once a minute. */
+/**
+ * When the calendar loads its events or the bell its notifications: runs due jobs
+ * (retries) after the response, at most once a minute.
+ */
 export function exportWhenDue(now = Date.now()) {
   if (running || now - lastIdleCheck < IDLE_CHECK_INTERVAL_MS) return;
   lastIdleCheck = now;
