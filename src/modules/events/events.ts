@@ -9,6 +9,7 @@ import {
   detailsOf,
   notifyChange,
 } from "@/modules/notifications/notifications";
+import { copyReminders } from "@/modules/reminders/reminders";
 import {
   type Occurrence,
   type RepeatScope,
@@ -200,6 +201,8 @@ export async function listEvents(
   start: Date,
   end: Date,
   timeZone: string,
+  /** Only these events (a series: all its occurrences); all of them when left out. */
+  eventIds?: string[],
 ): Promise<CalendarEvent[]> {
   const dates = instantRangeToDates(start, end, timeZone);
   // A series may have occurrences in the range if it starts before the range ends, or if
@@ -214,6 +217,7 @@ export async function listEvents(
   const rows = await prisma.event.findMany({
     where: {
       deletedAt: null,
+      ...(eventIds && { id: { in: eventIds } }),
       OR: [
         {
           rrule: null,
@@ -435,7 +439,15 @@ async function columnsFor(
   };
 }
 
-export async function createEvent(draft: EventDraft, actorUserId: string): Promise<EventResult> {
+/**
+ * Creates an event, with the creating user's own reminders for it (minutes before, already
+ * checked): both are saved together, or neither.
+ */
+export async function createEvent(
+  draft: EventDraft,
+  actorUserId: string,
+  reminders: number[] = [],
+): Promise<EventResult> {
   const columns = await columnsFor(draft);
   if (!columns.ok) return columns;
   const { id } = await prisma.$transaction(async (tx) => {
@@ -448,6 +460,15 @@ export async function createEvent(draft: EventDraft, actorUserId: string): Promi
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
+    if (reminders.length > 0) {
+      await tx.reminder.createMany({
+        data: reminders.map((minutesBefore) => ({
+          userId: actorUserId,
+          eventId: created.id,
+          minutesBefore,
+        })),
+      });
+    }
     await notifyChange(tx, {
       actorUserId,
       kind: "CREATED",
@@ -675,8 +696,8 @@ async function setException(
  * "This and following": the series stops before the occurrence, and a new series (or a
  * one-off event, if the draft doesn't repeat) starts from it, pointing back to the
  * original. Changes to the later occurrences move to the new series if the times and
- * days stay the same, and are dropped otherwise. From the first occurrence, it is a
- * change to the whole series.
+ * days stay the same, and are dropped otherwise. Each user's reminders are copied to the
+ * new series. From the first occurrence, it is a change to the whole series.
  */
 async function updateFollowing(
   id: string,
@@ -729,6 +750,7 @@ async function updateFollowing(
       select: { id: true },
     });
     await enqueueEventExports(tx, [created.id]);
+    await copyReminders(tx, id, created.id, occurrence.start);
     await tx.eventException.updateMany({
       where: { id: { in: moved } },
       data: { eventId: created.id },

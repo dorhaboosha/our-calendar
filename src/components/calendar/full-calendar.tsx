@@ -114,9 +114,12 @@ function forgetLinkedEvent() {
 }
 
 /** The window open over the calendar, if any. */
+/** An event as loaded: with the signed-in user's own reminders (spec 4.7). */
+type LoadedEvent = CalendarEvent & { reminders?: number[] };
+
 type Panel =
   | { kind: "create"; values: EventFormValues }
-  | { kind: "details"; event: CalendarEvent }
+  | { kind: "details"; event: LoadedEvent }
   /** An occurrence of a series: which occurrences to edit, before the form opens. */
   | { kind: "editScope"; event: CalendarEvent }
   /** For "all", event is the series itself rather than the occurrence clicked. */
@@ -358,7 +361,7 @@ export function Calendar({
         start: info.start.toISOString(),
         end: info.end.toISOString(),
       });
-      let events: CalendarEvent[];
+      let events: LoadedEvent[];
       try {
         const response = await fetch(`/api/events?${query}`, { cache: "no-store" });
         if (response.status === 401) {
@@ -367,7 +370,7 @@ export function Calendar({
           return [];
         }
         if (!response.ok) throw new Error(`GET /api/events: ${response.status}`);
-        ({ events } = (await response.json()) as { events: CalendarEvent[] });
+        ({ events } = (await response.json()) as { events: LoadedEvent[] });
       } catch (error) {
         // A failed load (no connection, or the server down or waking up): the notice
         // under the header says so until a retry works.
@@ -486,6 +489,18 @@ export function Calendar({
           }
           onDelete={() => setPanel({ kind: "delete", event: panel.event })}
           onClose={closePanel}
+          onRemindersSaved={(eventId, reminders) => {
+            // Kept in whichever window now shows the event (the details, or "edit" or
+            // "delete", which go back to them), and loaded again for the calendar's other
+            // occurrences of it. A save that ends after another event was opened leaves
+            // that one alone.
+            setPanel((current) =>
+              current && current.kind !== "create" && current.event.id === eventId
+                ? ({ ...current, event: { ...current.event, reminders } } as Panel)
+                : current,
+            );
+            refetchEvents();
+          }}
         />
       )}
       {panel?.kind === "editScope" && (

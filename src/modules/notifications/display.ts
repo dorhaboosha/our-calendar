@@ -1,6 +1,7 @@
 // How a notification reads (spec 4.6): who did what, then the event. The same words in
-// the bell and, later, on the phone. Neutral wording: a name and a noun, no verb that
-// would need the user's gender ("מעיין · אירוע חדש").
+// the bell and on the phone. Neutral wording: a name and a noun, no verb that would need
+// the user's gender ("מעיין · אירוע חדש"). A reminder (spec 4.7) reads "תזכורת", then
+// the occurrence it is for.
 
 import { getUserConfig } from "@/config/app.config";
 import { describeRepeat, summarizeRepeat } from "@/modules/events/display";
@@ -64,6 +65,13 @@ export function describeNotification(
   { timeZone, locale }: { timeZone: string; locale: string },
 ): NotificationText {
   const { details } = item;
+  if (item.kind === "REMINDER" || item.actor === null) {
+    return {
+      headline: t("notifications.kind.REMINDER"),
+      title: details.title,
+      summary: shortWhen(details, timeZone, locale),
+    };
+  }
   const actor = getUserConfig(item.actor)?.displayName ?? item.actor;
   const what =
     item.scope && item.originalStart

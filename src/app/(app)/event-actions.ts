@@ -15,6 +15,8 @@ import {
 import { REPEAT_SCOPES } from "@/modules/events/recurrence";
 import { exportSoon } from "@/modules/google-export/trigger";
 import { pushSoon } from "@/modules/notifications/trigger";
+import { parseMinutesBefore } from "@/modules/reminders/reminders";
+import { remindersSoon } from "@/modules/reminders/wake";
 import { type EventField, validateEvent } from "@/modules/events/validation";
 
 // Create, edit and delete events. Both users may change any event; the acting user
@@ -38,12 +40,24 @@ export async function getEventAction(
   return event ? { ok: true, event } : failure({ ok: false, reason: "notFound" });
 }
 
-export async function createEventAction(input: unknown): Promise<EventActionResult> {
+/**
+ * Creates an event, with the creating user's own reminders for it (spec 4.7; none by
+ * default). The reminders are checked first, so a refused one saves nothing, and are
+ * saved with the event.
+ */
+export async function createEventAction(
+  input: unknown,
+  reminders: unknown = [],
+): Promise<EventActionResult> {
   const user = await requireUser();
   const validation = validateEvent(input);
   if (!validation.ok) return fieldErrors(validation.errors);
-  const result = await createEvent(validation.draft, user.id);
-  return saved(result);
+  const parsed = parseMinutesBefore(reminders);
+  if (!parsed.ok) {
+    const t = await getTranslations("reminders.errors");
+    return { ok: false, message: t(parsed.reason) };
+  }
+  return saved(await createEvent(validation.draft, user.id, parsed.minutesBefore));
 }
 
 /**
@@ -81,11 +95,15 @@ export async function deleteEventAction(
   return saved(result);
 }
 
-/** A change was saved: its export, and its notification to the phones, go once the response is sent. */
+/**
+ * A change was saved: its export, its notification to the phones, and the reminders it
+ * may have moved (spec 4.7) are taken care of once the response is sent.
+ */
 function saved<T extends { ok: true }>(result: T | EventFailure) {
   if (!result.ok) return failure(result);
   exportSoon();
   pushSoon();
+  remindersSoon();
   return result;
 }
 

@@ -85,7 +85,7 @@ test("an all-day event shows its first and last day", async ({ page }) => {
   await openDetails(page, "חופשה");
   const dialog = details(page, "חופשה");
   await expect(dialog.getByText("12 בנובמבר 2026 – 13 בנובמבר 2026")).toBeVisible();
-  await expect(dialog.getByText("יום שלם")).toBeVisible();
+  await expect(dialog.getByText("יום שלם", { exact: true })).toBeVisible();
   await expect(dialog.getByText("מעיין", { exact: true })).toBeVisible();
 });
 

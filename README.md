@@ -45,6 +45,11 @@ our phones.
   told: a bell in the header counts what's new, and its list says who changed what and
   opens the event. Each device can also get them as phone notifications, turned on in
   settings (see [Notifications on the phone](#notifications-on-the-phone)).
+- **Reminders:** each of us sets our own, on any event: up to 5, from a list (when it
+  starts, 15 minutes, an hour, 3 hours, a day, 2 days, a week before) or any time up to
+  4 weeks before. They come in the bell and as phone notifications, to the one who set
+  them only. An all-day event's count from 09:00 on its first day. Set in a new event's
+  form, or in any event's details (see [Reminders](#reminders)).
 - **Export to Google Calendar:** each of us connects our own Google account in settings.
   The app creates a calendar named "Our Calendar" there and keeps every event in it up
   to date (personal ones titled "Dor: ..." or "Maayan: ...", and colored by owner),
@@ -100,6 +105,27 @@ or Android works in the browser too.
 - Without `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` they are off, and the bell still
   works. Make a pair with `npx web-push generate-vapid-keys`. **Keep the same pair**:
   a new one stops every device that turned notifications on, until it is turned on again.
+
+### Reminders
+
+A reminder belongs to one user and one event (every occurrence of a series), as minutes
+before it starts; changing it isn't a change to the event, so it neither notifies the
+other user nor goes to Google. When its time comes it becomes a "תזכורת" in the bell
+and goes to that user's phones, like a notification. A late one is still sent until 10
+minutes after the event started; of several late ones, only the last.
+
+- **Waking on time:** the app runs only when called, so
+  [Upstash QStash](https://upstash.com/docs/qstash) (free: 1,000 messages a day, up to
+  7 days ahead) is asked to call `POST /api/reminders/run` at the next reminder's time.
+  It gets only that time and the address, no event; the route accepts only QStash's
+  signature. Polling every few minutes instead would keep Neon awake all month, past
+  its free compute.
+- **Safety nets:** Vercel's daily cron (`vercel.json`, 05:00 UTC) calls
+  `GET /api/reminders/run` with `CRON_SECRET`, and opening the app sends what is due, in
+  case a wake was lost.
+- Without `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`
+  (and an https `BETTER_AUTH_URL`), nothing wakes the app: reminders go only when it is
+  opened and once a day. That is how local development runs.
 
 **The logo:** [`public/logo.svg`](public/logo.svg) is the only source: a white month page
 on the brand color, with three days marked in Dor's, Maayan's and the shared events'
@@ -280,6 +306,9 @@ Setting it up from scratch:
    `APP_URL` in [`export-jobs.yml`](.github/workflows/export-jobs.yml) (see below).
 5. For notifications on the phone, set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (see
    [Notifications on the phone](#notifications-on-the-phone)).
+6. For reminders on time: an [Upstash](https://console.upstash.com) account, QStash in
+   the EU region; its `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and
+   `QSTASH_NEXT_SIGNING_KEY` in Vercel, then redeploy (see [Reminders](#reminders)).
 
 Moving to another host or database later: keep the same `BETTER_AUTH_SECRET` (Better
 Auth encrypts the sign-in tokens with it: `encryptOAuthTokens` in
@@ -303,13 +332,15 @@ change (once the response is sent), on page views for retries that came due, and
   someone to open the app.
 - It runs at 7 and 37 past the hour: GitHub delays (or drops) scheduled runs at busy
   times, the start of the hour most of all. Vercel's own cron jobs run at most once a
-  day on Hobby, so they don't replace it.
+  day on Hobby, so they don't replace it (the one in `vercel.json` is the reminders'
+  daily safety net).
 
 ### Production
 
 - App: <https://our-calendar-iota.vercel.app> (Vercel project `our-calendar`).
   Health: `/api/health`.
 - Database: Neon project `our-calendar`, Frankfurt, Postgres 16, database `our_calendar`.
+- Reminders: Upstash QStash, EU region (Frankfurt), free plan.
 - Google Cloud project `our-calendar-512817`: OAuth clients "Our Calendar (local dev)"
   and "Our Calendar (production)". The OAuth app is **In production** (not Testing), so
   refresh tokens don't expire after 7 days. Branding: home page `/login`, privacy
@@ -342,6 +373,10 @@ fix is a custom domain instead of `vercel.app`. The flag was on the Render addre
   choose. `VAPID_PRIVATE_KEY` is a secret; logs carry only the push service's status.
   The service worker is served uncached, with its own `Content-Security-Policy`, and a
   tapped notification opens only the app's own pages.
+- **Reminders:** `/api/reminders/run` runs only with a valid QStash signature (HMAC
+  SHA-256, the current or next signing key, for this address, body and time) or with
+  `CRON_SECRET`. QStash gets only a time and the address; `QSTASH_TOKEN` and the
+  signing keys are secrets.
 - **Connecting Google** uses a `state` and PKCE, kept in an httpOnly cookie for ten
   minutes; the jobs route compares its secret in constant time.
 - **Headers** on every response (`next.config.ts`): no framing by any site
@@ -359,23 +394,24 @@ fix is a custom domain instead of `vercel.app`. The flag was on the Render addre
 src/
   app/                 routes: (app)/ = signed-in pages and their server actions,
                        login/, privacy/, api/ (auth, events, notifications, health,
-                       the export's connect and callback, and jobs/run for the
-                       scheduled trigger),
+                       the export's connect and callback, jobs/run for the
+                       scheduled trigger, and reminders/run for waking reminders),
                        icons/ (made from the logo), manifest.ts
   components/          providers (Chakra, Emotion), calendar/ (FullCalendar, URL
                        state, filters, opening an event from a notification),
                        events/ (event form, details, delete and "which occurrences"
-                       dialogs), notifications/ (the bell)
+                       dialogs, choosing reminders), notifications/ (the bell)
   config/              app.config.ts
   i18n/                next-intl setup (one fixed locale)
-  lib/                 Prisma client, Better Auth server and client
+  lib/                 Prisma client, Better Auth server and client, the cron secret
   modules/             domain logic: auth/ (allowlist, session), users/ (colors),
                        events/ (time zones, repeat rules, validation, form behavior,
                        descriptions, data access), jobs/ (the export queue),
                        google-export/ (OAuth, token encryption, mapping to Google
                        events, running the jobs, connection state, triggers),
                        notifications/ (made with each change, their words, the list,
-                       sending to phones)
+                       sending to phones), reminders/ (saving, their times, sending,
+                       waking with QStash)
   proxy.ts             redirects to /login when there is no session cookie
 public/logo.svg        the logo, source of every icon
 public/sw.js           the service worker: notifications on the phone only

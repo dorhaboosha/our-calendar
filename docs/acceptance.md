@@ -2,14 +2,15 @@
 
 The criteria of spec section 14, each with the automated tests that check it and the
 check on the live site. Criteria 1-22 were gone through on **2026-11-28**, at the end of
-Phase 5; 23-27 (notifications) were added in Phase 6.
+Phase 5; 23-27 (notifications) were added in Phase 6, and 28-33 (reminders) in Phase 7;
+their tests are listed as each step of Phase 7 adds them.
 
 - **Unit:** `src/**/*.test.ts`. **Integration:** `tests/integration` (a real Postgres,
   and a fake Google, [`fake-google.ts`](../tests/integration/fake-google.ts)).
   **E2E:** `tests/e2e` (Playwright, the production build, desktop and phone).
 - **Live** checks are done on https://our-calendar-iota.vercel.app (until December 2026
   on Render, https://our-calendar-ay05.onrender.com) with the real Google accounts after
-  each phase is deployed. The Phase 5 and Phase 6 live checks are
+  each phase is deployed. The Phase 5, 6 and 7 live checks are
   below.
 
 | #   | Criterion                                                         | Automated tests                                                                                                                                                                                                                                                                                                                                                                     | Live                                                                  |
@@ -41,6 +42,12 @@ Phase 5; 23-27 (notifications) were added in Phase 6.
 | 25  | Turned on in settings, the installed app on an iPhone gets notifications while closed, and a tap opens the event | `service-worker.test.ts`; integration `push.test.ts` (sending, with a fake push service); E2E `push.spec.ts` (turning on and off, refused, Safari outside the installed app) | Phase 6 live check, iPhones |
 | 26  | A failed push neither fails nor slows the save; a device that is gone is deleted | integration `push.test.ts` "a device the push service says is gone is deleted; other failures keep it", "no devices: nothing sent..." (sent after the response, with `after()`) | — |
 | 27  | The service worker caches nothing: without a connection the app behaves as in criterion 19 | `service-worker.test.ts` "handles only install, activate, push and taps: no fetch, so nothing is cached"; E2E `push.spec.ts` "the service worker is served fresh, for notifications only" | Phase 6 live check, iPhones |
+| 28  | A user sets reminders on any event, from the list or a free time, up to 5; only that user sees and gets them, and the other isn't notified | integration `reminders.test.ts` (each user's own, on any event; up to 5, within 4 weeks; not a change to the event: no version, notification or export; the action needs a session; `GET /api/events` gives only one's own); E2E `reminders.spec.ts` (a new event with reminders from the list and a free time; beyond 4 weeks refused; the details show and change one's own at once; all-day whole days; up to 5; on a phone, 44 px controls) | Phase 7 live check |
+| 29  | A reminder arrives on time (within about a minute) in the bell and on the phone, also with the app closed, and a tap opens the occurrence | integration `reminders-send.test.ts` "at its time: a notification in the user's bell and a push to the user's devices" (and its link to the occurrence), "only to the user who set it"; `display.test.ts` "a reminder"; waking on time: `reminders-wake.test.ts` (QStash asked for the next reminder's time; asked again only for an earlier one or once passed; a refused wake is asked for again), `qstash.test.ts` "asks QStash in Frankfurt to call the run route, not before the time" | Phase 7 live check, iPhones |
+| 30  | Each reminder is sent once per occurrence: each occurrence of a series at its own time, none for a cancelled occurrence or a deleted event; a moved event gets its reminders at the new time | `times.test.ts` (`reminderKey`: a move sends it again; each user and each occurrence on its own); integration `reminders-schema.test.ts` "is saved once per key", `reminders.test.ts` "splitting a series" (copied to the new series); `reminders-send.test.ts` "once: runs again, or two at once, add nothing", "a series: each occurrence at its time, a moved one at its new time, none for a cancelled one", "an event moved to another time gets its reminder again", "a deleted event sends nothing" | Phase 7 live check |
+| 31  | An all-day event's reminders count from 09:00 on its first day, across clock changes too | `times.test.ts` "an all-day event: from 09:00 on its first day", "a day or a week before keeps the clock time when summer time starts between", "and when summer time ends between" | Phase 7 live check |
+| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; `reminders-send.test.ts` "late: sent while the event hasn't started, up to 10 minutes after; of several, the latest" (and the push service keeps it only that long) | — |
+| 33  | The wake-up route refuses a request without a valid QStash signature or `CRON_SECRET` | `qstash.test.ts` (`verifyQstashSignature`: the current or next key, this address and body, its time window); integration `reminders-route.test.ts` (QStash's signature for POST, `CRON_SECRET` for Vercel's cron, not the other way round) | — |
 
 ## Phase 5 live check
 
@@ -90,6 +97,26 @@ app installed on the home screen) and on a computer. Every step passed.
    notice and saving still failed.
 5. **Turning off** on one phone: no more notifications there, while the bell still had
    them.
+
+## Phase 7 live check
+
+To do after merging, once the QStash keys are in Vercel, on both iPhones (in the
+installed app, with notifications on) and on a computer.
+
+1. **On time, with the app closed:** an event starting in about 30 minutes, with "15
+   דקות לפני". Close the app. The reminder arrives at that minute, reads "תזכורת", the
+   title and the time, and a tap opens the event. The bell has it too.
+2. **Only one's own:** the other user doesn't get it, and that user's details of the
+   event show no reminder of yours.
+3. **Late:** a reminder set after its time passed (an event in 30 minutes, "שעה לפני")
+   arrives at once.
+4. **Changed in the details:** add and remove a reminder in an event's details; it is
+   still there after closing and opening the app. An event moved later gets its
+   reminder at the new time.
+5. **Behind the scenes:** Upstash console > QStash > Logs shows the wake, answered 200;
+   Vercel > the project > Settings > Cron Jobs lists `/api/reminders/run`.
+6. **All day (optional, takes a day):** an all-day event tomorrow with "ביום האירוע,
+   09:00" arrives at 09:00.
 
 ## Phone design live check
 
