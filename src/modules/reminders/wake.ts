@@ -1,5 +1,5 @@
 // When reminders run (spec 4.7): when QStash wakes the app at a reminder's time, once a
-// day from Vercel's cron, after a save, and on page views. Each run sends what is due
+// day from Vercel's cron, after a save, and when the calendar loads. Each run sends what is due
 // and asks QStash to wake the app at the next reminder's time.
 
 import "server-only";
@@ -92,7 +92,7 @@ export function remindersSoon() {
   }
 }
 
-/** On a page view: runs after the response, at most once a minute. */
+/** When the calendar loads its events (GET /api/events): runs after the response, at most once a minute. */
 export function remindersWhenDue(now = Date.now()) {
   if (now - lastIdleCheck < IDLE_CHECK_INTERVAL_MS) return;
   lastIdleCheck = now;
