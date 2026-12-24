@@ -2,8 +2,8 @@
 
 The criteria of spec section 14, each with the automated tests that check it and the
 check on the live site. Criteria 1-22 were gone through on **2026-11-28**, at the end of
-Phase 5; 23-27 (notifications) were added in Phase 6, and 28-33 (reminders) in Phase 7;
-their tests are listed as each step of Phase 7 adds them.
+Phase 5; 23-27 (notifications) were added in Phase 6, and 28-33 (reminders) in Phase 7.
+28-32 were checked live by **2026-12-24**; 33 only by the automated tests.
 
 - **Unit:** `src/**/*.test.ts`. **Integration:** `tests/integration` (a real Postgres,
   and a fake Google, [`fake-google.ts`](../tests/integration/fake-google.ts)).
@@ -46,7 +46,7 @@ their tests are listed as each step of Phase 7 adds them.
 | 29  | A reminder arrives on time (within about a minute) in the bell and on the phone, also with the app closed, and a tap opens the occurrence | integration `reminders-send.test.ts` "at its time: a notification in the user's bell and a push to the user's devices" (and its link to the occurrence), "only to the user who set it"; `display.test.ts` "a reminder"; waking on time: `reminders-wake.test.ts` (QStash asked for the next reminder's time; asked again only for an earlier one or once passed; a refused wake is asked for again), `qstash.test.ts` "asks QStash in Frankfurt to call the run route, not before the time" | Phase 7 live check, iPhones |
 | 30  | Each reminder is sent once per occurrence: each occurrence of a series at its own time, none for a cancelled occurrence or a deleted event; a moved event gets its reminders at the new time | `times.test.ts` (`reminderKey`: a move sends it again; each user and each occurrence on its own); integration `reminders-schema.test.ts` "is saved once per key", `reminders.test.ts` "splitting a series" (copied to the new series); `reminders-send.test.ts` "once: runs again, or two at once, add nothing", "a series: each occurrence at its time, a moved one at its new time, none for a cancelled one", "an event moved to another time gets its reminder again", "a deleted event sends nothing" | Phase 7 live check |
 | 31  | An all-day event's reminders count from 09:00 on its first day, across clock changes too | `times.test.ts` "an all-day event: from 09:00 on its first day", "a day or a week before keeps the clock time when summer time starts between", "and when summer time ends between" | Phase 7 live check |
-| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; `reminders-send.test.ts` "late: sent while the event hasn't started, up to 10 minutes after; of several, the latest" (and the push service keeps it only that long) | — |
+| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; `reminders-send.test.ts` "late: sent while the event hasn't started, up to 10 minutes after; of several, the latest" (and the push service keeps it only that long) | Phase 7 live check (one late reminder; several only in tests) |
 | 33  | The wake-up route refuses a request without a valid QStash signature or `CRON_SECRET` | `qstash.test.ts` (`verifyQstashSignature`: the current or next key, this address and body, its time window); integration `reminders-route.test.ts` (QStash's signature for POST, `CRON_SECRET` for Vercel's cron, not the other way round) | — |
 
 ## Phase 5 live check
@@ -100,23 +100,43 @@ app installed on the home screen) and on a computer. Every step passed.
 
 ## Phase 7 live check
 
-To do after merging, once the QStash keys are in Vercel, on both iPhones (in the
-installed app, with notifications on) and on a computer.
+Done from **2026-12-19** to **2026-12-24**, after merging, on the live site, on both
+iPhones (in the app installed on the home screen, closed) and on a computer. Every step
+passed.
 
-1. **On time, with the app closed:** an event starting in about 30 minutes, with "15
-   דקות לפני". Close the app. The reminder arrives at that minute, reads "תזכורת", the
-   title and the time, and a tap opens the event. The bell has it too.
-2. **Only one's own:** the other user doesn't get it, and that user's details of the
-   event show no reminder of yours.
-3. **Late:** a reminder set after its time passed (an event in 30 minutes, "שעה לפני")
-   arrives at once.
-4. **Changed in the details:** add and remove a reminder in an event's details; it is
-   still there after closing and opening the app. An event moved later gets its
-   reminder at the new time.
-5. **Behind the scenes:** Upstash console > QStash > Logs shows the wake, answered 200;
-   Vercel > the project > Settings > Cron Jobs lists `/api/reminders/run`.
-6. **All day (optional, takes a day):** an all-day event tomorrow with "ביום האירוע,
-   09:00" arrives at 09:00.
+The first try, on 2026-12-13, found two problems, fixed before the check:
+
+- `QSTASH_URL` had been entered in Vercel with quotes, so no wake could be scheduled
+  ("Failed to parse URL"). It was entered again without them.
+- The page-view check ran in the app's layout, where `after()` counts as a prerender
+  after a Server Action, so its `fetch()` was refused. PR #27 moved it to
+  `GET /api/events` and `GET /api/notifications`.
+
+1. **On time, with the app closed:** on Dor's iPhone, reminders at 14:25, 14:50 and
+   15:00 arrived at their minute, each woken by QStash. Two on the same event ("10
+   דקות לפני", a free time, and "בזמן האירוע") both arrived. The bell had them too.
+2. **Only one's own:** Maayan got only "דור · אירוע חדש" for Dor's test events, none of
+   his reminders. Her own, on 2026-12-24, reached only her: "15 דקות לפני" on her
+   event, "בזמן האירוע" on one of Dor's, and then two on the same event of hers. Dor
+   got none.
+3. **Late:** a reminder whose time had passed when it was set arrived right after
+   saving.
+4. **Moved:** an event moved later, after its reminder was set, got the reminder at the
+   new time, and nothing at the old one. Adding and removing in the details is covered
+   by `reminders.spec.ts`.
+5. **Behind the scenes:** Upstash > QStash > Logs showed the wakes, answered 200
+   (Vercel's log too: `POST /api/reminders/run`, from QStash, 200). Vercel lists the
+   daily cron `/api/reminders/run` (`0 5 * * *`, 07:00 in Israel) under Schedules >
+   Cron Jobs, marked "Legacy", enabled. Hobby keeps no history of its runs.
+6. **All day:** an all-day event on 2026-12-20 with "ביום האירוע, 09:00" arrived at
+   09:00.
+
+**A device that turned on notifications only on Render doesn't get them from Vercel.**
+Maayan's first reminder, at 19:25 on 2026-12-24, reached her bell on time but not her
+phone: notifications had been turned on in the app installed from Render, not in the one
+from Vercel. After turning them on in the new app's settings, the reminders after it
+arrived. Whoever moved from Render turns notifications on again in the new app, and
+removes the old one from the home screen.
 
 ## Phone design live check
 
