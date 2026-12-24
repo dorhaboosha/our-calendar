@@ -2,8 +2,8 @@
 
 The criteria of spec section 14, each with the automated tests that check it and the
 check on the live site. Criteria 1-22 were gone through on **2026-11-28**, at the end of
-Phase 5; 23-27 (notifications) were added in Phase 6, and 28-33 (reminders) in Phase 7,
-checked live by **2026-12-24**.
+Phase 5; 23-27 (notifications) were added in Phase 6, and 28-33 (reminders) in Phase 7.
+28-32 were checked live by **2026-12-24**; 33 only by the automated tests.
 
 - **Unit:** `src/**/*.test.ts`. **Integration:** `tests/integration` (a real Postgres,
   and a fake Google, [`fake-google.ts`](../tests/integration/fake-google.ts)).
@@ -46,7 +46,7 @@ checked live by **2026-12-24**.
 | 29  | A reminder arrives on time (within about a minute) in the bell and on the phone, also with the app closed, and a tap opens the occurrence | integration `reminders-send.test.ts` "at its time: a notification in the user's bell and a push to the user's devices" (and its link to the occurrence), "only to the user who set it"; `display.test.ts` "a reminder"; waking on time: `reminders-wake.test.ts` (QStash asked for the next reminder's time; asked again only for an earlier one or once passed; a refused wake is asked for again), `qstash.test.ts` "asks QStash in Frankfurt to call the run route, not before the time" | Phase 7 live check, iPhones |
 | 30  | Each reminder is sent once per occurrence: each occurrence of a series at its own time, none for a cancelled occurrence or a deleted event; a moved event gets its reminders at the new time | `times.test.ts` (`reminderKey`: a move sends it again; each user and each occurrence on its own); integration `reminders-schema.test.ts` "is saved once per key", `reminders.test.ts` "splitting a series" (copied to the new series); `reminders-send.test.ts` "once: runs again, or two at once, add nothing", "a series: each occurrence at its time, a moved one at its new time, none for a cancelled one", "an event moved to another time gets its reminder again", "a deleted event sends nothing" | Phase 7 live check |
 | 31  | An all-day event's reminders count from 09:00 on its first day, across clock changes too | `times.test.ts` "an all-day event: from 09:00 on its first day", "a day or a week before keeps the clock time when summer time starts between", "and when summer time ends between" | Phase 7 live check |
-| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; `reminders-send.test.ts` "late: sent while the event hasn't started, up to 10 minutes after; of several, the latest" (and the push service keeps it only that long) | — |
+| 32  | A late reminder is sent only if the event hasn't started (up to 10 minutes after), and of several late ones for an occurrence only the last | `times.test.ts` "of several whose time has come, only the latest", "a late one only until 10 minutes after the start", "an all-day event is late from 09:00 on its first day"; `reminders-send.test.ts` "late: sent while the event hasn't started, up to 10 minutes after; of several, the latest" (and the push service keeps it only that long) | Phase 7 live check (one late reminder; several only in tests) |
 | 33  | The wake-up route refuses a request without a valid QStash signature or `CRON_SECRET` | `qstash.test.ts` (`verifyQstashSignature`: the current or next key, this address and body, its time window); integration `reminders-route.test.ts` (QStash's signature for POST, `CRON_SECRET` for Vercel's cron, not the other way round) | — |
 
 ## Phase 5 live check
